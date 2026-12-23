@@ -158,7 +158,7 @@
           : text.slice(0, maxLen);
         text = cut.replace(/[，,、；;：:\s]+$/, "") + "…";
       }
-      var norm = text.toLowerCase().replace(/[\s\W]+/g, "").slice(0, 64);
+      var norm = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "").slice(0, 64);
       if (!norm || seen[norm]) return;
       seen[norm] = true;
       candidates.push({ text: text, score: score });

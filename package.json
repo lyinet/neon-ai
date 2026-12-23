@@ -42,9 +42,11 @@
     "skill/**",
     "start-mac.command",
     "start-windows.bat",
+    "install.sh",
+    "install.ps1",
     ".env.example",
     "README.md",
-    "README.en.md",
+    "README.zh-CN.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
@@ -61,6 +63,7 @@
     "mcp": "node dist/mcp-server.js",
     "render-letter": "node dist/render-cli.js",
     "test:ai": "node dist/call-model.js",
+    "prepare": "npm run build",
     "prepack": "npm run clean && npm run build"
   },
   "dependencies": {

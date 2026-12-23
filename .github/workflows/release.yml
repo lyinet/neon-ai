@@ -1,0 +1,53 @@
+name: Release Prebuilt Package
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies and build
+        run: |
+          npm ci
+          npm run clean
+          npm run build
+
+      - name: Package prebuilt archives
+        run: |
+          TAG="${GITHUB_REF_NAME:-v1.0.0}"
+          PKG_DIR="release/year-in-ai-letter-${TAG}"
+          mkdir -p "$PKG_DIR"
+          cp -r dist public scripts skill "$PKG_DIR/"
+          find "$PKG_DIR/scripts" -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+          find "$PKG_DIR/scripts" -name "*.pyc" -delete 2>/dev/null || true
+          cp package.json package-lock.json .env.example README.md README.zh-CN.md CHANGELOG.md LICENSE \
+             start-mac.command start-windows.bat install.sh install.ps1 "$PKG_DIR/"
+          chmod +x "$PKG_DIR/start-mac.command" "$PKG_DIR/install.sh" "$PKG_DIR/skill/year-in-ai-letter/install.sh" \
+                   "$PKG_DIR/dist/cli.js" "$PKG_DIR/dist/mcp-server.js"
+          (cd release && zip -r "../year-in-ai-letter-${TAG}.zip" "year-in-ai-letter-${TAG}")
+          tar -czf "year-in-ai-letter-${TAG}.tar.gz" -C release "year-in-ai-letter-${TAG}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          generate_release_notes: true
+          files: |
+            year-in-ai-letter-*.zip
+            year-in-ai-letter-*.tar.gz

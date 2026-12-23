@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="https://img.shields.io/badge/2026-岁末来信_·_私人手札工坊-a8422b?style=for-the-badge&labelColor=27201b" alt="2026 岁末来信" />
+<img src="https://img.shields.io/badge/2026-Year--End_Letter_Workshop-a8422b?style=for-the-badge&labelColor=27201b" alt="2026 Year-End Letter Workshop" />
 
-# 2026 岁末来信 · 私人手札工坊
+# Year-in-AI Letter
 
-**Year-in-AI Letter · Local-First Personal AI Memory Workshop**
+**Local-First Personal AI Memory Archive & Art-Stationery Letter Workshop**
 
-> *见字如面，把这一年写给未来的自己。*  
-> 一个**本地优先、零工具排行腔、支持零 API Key 宿主 AI 协作**的个人 AI 年度长信与记忆手札开源工坊。
+> *A year remembered, written on paper — to the person you are becoming.*  
+> An open-source, **local-first, privacy-scrubbed, zero-API-key-friendly** workshop that turns a year of conversations across 20+ AI assistants into a heartfelt letter on handcrafted stationery.
 
 <p>
   <a href="https://github.com/lyinet/neon-ai/stargazers"><img src="https://img.shields.io/github/stars/lyinet/neon-ai?style=flat-square&color=a8422b" alt="GitHub Stars" /></a>
@@ -20,236 +20,243 @@
 </p>
 
 <p>
-  <strong>简体中文</strong> ·
-  <a href="./README.en.md">English</a> ·
-  <a href="#-界面实拍画廊">界面实拍</a> ·
-  <a href="#-30-秒极速上手">30 秒上手</a> ·
-  <a href="#-零-api-key-接入指南">零 API Key</a> ·
-  <a href="#-架构与隐私防线">隐私与架构</a> ·
-  <a href="./CHANGELOG.md">更新日志</a>
+  <strong>English</strong> ·
+  <a href="./README.zh-CN.md">简体中文</a> ·
+  <a href="#-one-line-install">One-Line Install</a> ·
+  <a href="#-screenshots">Screenshots</a> ·
+  <a href="#-zero-api-key-mode">Zero API Key</a> ·
+  <a href="#-architecture--privacy">Architecture & Privacy</a> ·
+  <a href="./CHANGELOG.md">Changelog</a>
 </p>
 
 <br />
 
-<img src="./docs/screenshots/poster-studio.jpg" width="92%" alt="金句分享海报工坊实拍预览" />
+<img src="./docs/screenshots/hero-letter.jpg" width="92%" alt="Vintage Kraft English Year-End Letter preview" />
 
-<sub><em>▲ 内置 2x 高清金句分享海报工坊：自动提炼长信金句、复刻国风宣纸与朱砂印章，可选融合 AI 专属插画一键导出 PNG。</em></sub>
+<sub><em>▲ Real 2026 English year-end letter rendered on Vintage Kraft Stationery with Caveat handwriting, seamless bilingual navigation, and zero KPI jargon.</em></sub>
 
 </div>
 
 <br />
 
-## ✨ 为什么做这个项目？
+## ⚡ One-Line Install
 
-年终总结常常沦为冰冷的数字战报：*“你今年调用了 1,248 次模型，排名前三的助手是……”*  
-可真正值得留在岁末的，从来不是你敲了多少次回车，而是**你这一年到底在为哪些事反复较劲、深夜问过什么奇思妙想、在哪个瞬间突然释然、又在哪里藏着连自己都没察觉的疲惫。**
+Requirements: **Node.js `>= 18`** (recommended `>= 20`) · **Python `>= 3.10`** (stdlib only — zero `pip install`).
 
-| 常见的“年度战报” | 2026 岁末来信 · 私人手札工坊 |
-| :--- | :--- |
-| 📊 统计“哪个工具用了多少次” | ✉️ 串联全年项目、跨界好奇心、情绪起伏与盲点，像老朋友深夜写来一封 **3000～5000 字** 的真话长信 |
-| ☁️ 需要把聊天记录全上传给第三方网站 | 🛡️ **严格只读本地扫描 + 15 项本地正则脱敏**，原始记录与密钥永不出本机 |
-| 🔑 必须懂 API Key、中转站、模型配置 | 🔌 支持 **Agent Skill 与标准 MCP Server**，零 API Key 直接借用本机豆包 / WorkBuddy / Claude 写信 |
-| 📄 一份干巴巴的 Markdown 列表 | 🖋️ **7 套中英文艺术手写信纸** + **AI 现场制模** + **火漆信封拆封** + **2x 金句海报** + **2027 时间胶囊** |
+### macOS / Linux (One-Line Installer)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lyinet/neon-ai/main/install.sh | bash
+```
+
+### Windows (PowerShell One-Line Installer)
+
+```powershell
+irm https://raw.githubusercontent.com/lyinet/neon-ai/main/install.ps1 | iex
+```
+
+> Both installers work **even without Git**, automatically download the repo to `~/.year-in-ai-letter`, install dependencies, build `dist/`, register a `year-letter` shortcut command, and launch the bilingual welcome guide in your browser.
+
+### More Ways to Launch
+
+- **Run via `npx` (zero persistent folder):**
+  ```bash
+  npx github:lyinet/neon-ai --welcome
+  ```
+- **No-Terminal Double-Click (GitHub Releases):** Download the prebuilt archive from [Releases](https://github.com/lyinet/neon-ai/releases), extract it, and double-click `start-mac.command` (macOS) or `start-windows.bat` (Windows).
+- **Let Your AI Install It:** Paste this sentence into **Claude Code, WorkBuddy, Cursor, or Codex**:
+  > *"Clone https://github.com/lyinet/neon-ai, run `npm install && npm run build`, install the `year-in-ai-letter` skill via `bash skill/year-in-ai-letter/install.sh`, and start the workshop with `node dist/cli.js --welcome`."*
+- **Manual Clone:**
+  ```bash
+  git clone https://github.com/lyinet/neon-ai.git
+  cd neon-ai
+  npm install && npm run build
+  npm run doctor   # check Node, Python, build outputs, corpus, AI config & clients
+  npm run cli      # auto-picks a free port (3000..3030) and opens your browser
+  ```
+
+> **Note**: `.env.local` is **optional**. Skip it completely when using Zero-API-Key Agent Skill / MCP mode or local signed-in CLIs (`claude` / `gemini` / `codex`). Copy `.env.example` to `.env.local` only if you want Neon AI Gateway or Postgres archiving.
 
 ---
 
-## 📸 界面实拍画廊
+## ✨ Why This Project Exists
+
+Most "year-in-review" dashboards feel like cold spreadsheets: *"You sent 1,248 prompts and opened your top app 312 times."*  
+What actually matters at the end of a year is **what kept you awake at 2 AM, the projects you refused to settle on, the weird detours that revealed your real curiosity, and the quiet fatigue between the lines.**
+
+| Typical AI Wrapped | Year-in-AI Letter Workshop |
+| :--- | :--- |
+| 📊 Tool-usage leaderboards & prompt counts | ✉️ A **1,800–3,000 word** (or 3,000–5,000 Chinese char) candid, warm letter spanning your whole year |
+| ☁️ Upload raw chat logs to a random cloud site | 🛡️ **Strict read-only local scan + 15 local regex redaction rules** before anything leaves your device |
+| 🔑 Mandatory API keys & proxy configs | 🔌 Built-in **Agent Skill & stdio MCP Server** — borrow the AI client you already signed into |
+| 📄 Flat markdown dump | 🖋️ **7 handcrafted Chinese & Western stationeries**, AI template design, **wax-seal envelope**, **2x quote posters**, & **2027 time capsules** |
+
+---
+
+## 📸 Screenshots
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="./docs/screenshots/hero-letter.jpg" alt="复古牛皮纸英文定论信" /><br />
-      <sub><strong>复古牛皮纸 · 2026 英文定论信</strong><br />Caveat 手写体、无缝双语菜单与信纸自动联动</sub>
+      <img src="./docs/screenshots/poster-studio.jpg" alt="Quote Poster Studio 2x PNG preview" /><br />
+      <sub><strong>Quote Poster Studio (2x PNG)</strong><br />Auto-extracts quotes onto 7 stationery skins with AI art (<code>3:4</code> / <code>1:1</code> / <code>16:9</code>)</sub>
     </td>
     <td width="50%" align="center">
-      <img src="./docs/screenshots/envelope-unseal.jpg" alt="复古火漆信封拆封仪式" /><br />
-      <sub><strong>复古火漆信封 · 拆封仪式</strong><br />3D 浮雕朱砂火漆印，轻触启封丝滑展信</sub>
+      <img src="./docs/screenshots/envelope-unseal.jpg" alt="Vintage wax-seal envelope unsealing ritual" /><br />
+      <sub><strong>Wax-Seal Unsealing Ritual</strong><br />3D embossed vermilion wax seal with smooth flap-open animation</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="./docs/screenshots/welcome-zh.jpg" alt="双语欢迎引导页中文版" /><br />
-      <sub><strong>欢迎引导页（中文模式）</strong><br />东方宣纸 × 西方羊皮纸，一眼进入手札氛围</sub>
+      <img src="./docs/screenshots/welcome-en.jpg" alt="Bilingual Welcome Guide English" /><br />
+      <sub><strong>Bilingual Welcome Guide (English)</strong><br />Eastern rice paper meets Western parchment on first launch</sub>
     </td>
     <td width="50%" align="center">
-      <img src="./docs/screenshots/welcome-en.jpg" alt="双语欢迎引导页英文版" /><br />
-      <sub><strong>欢迎引导页（英文模式）</strong><br />点击卡片即刻切换全站界面、信纸与默认提示词</sub>
+      <img src="./docs/screenshots/welcome-zh.jpg" alt="Bilingual Welcome Guide Chinese" /><br />
+      <sub><strong>Bilingual Welcome Guide (Chinese)</strong><br />One-click switch updates UI, stationery, and prompts live</sub>
     </td>
   </tr>
   <tr>
     <td colspan="2" align="center">
-      <img src="./docs/screenshots/stationery-workshop.jpg" width="96%" alt="7 套艺术信纸模板工坊与多模型 AI 配置" /><br />
-      <sub><strong>信纸模板工坊 · AI 魔法工作室 · 四角色多模型配置</strong><br />内置 7 套中英文艺术手写信纸，支持自然语言现场制模，写作 / 整理 / 制模 / 生图四角色自由混搭</sub>
+      <img src="./docs/screenshots/stationery-workshop.jpg" width="96%" alt="Stationery Template Gallery and Multi-Provider AI settings" /><br />
+      <sub><strong>Stationery Gallery · AI Magic Studio · 4-Role Multi-Provider Setup</strong><br />7 built-in Chinese & Western handwritten templates, AI custom style generation, and flexible Writer / Mapper / Template / Illustrator routing</sub>
     </td>
   </tr>
 </table>
 
 ---
 
-## 🖋️ 7 套内置中英文艺术手写信纸
+## 🖋️ 7 Handcrafted Stationery Templates
 
-| 模板名称 | 风格 | 纸张与排版亮点 | 适用语言 |
+| Template | Style | Craft & Typography Highlights | Locale |
 | :--- | :--- | :--- | :---: |
-| **国风宣纸笺** (`cn-guofeng`) | 东方古典 | 暖宣肌理、朱砂双边框、角花纹饰、竖版篆印 | 中文 |
-| **经典方格稿纸** (`cn-gaozhi`) | 复古稿纸 | 逐字精准锁格对齐、淡青墨格线、首行空两格 | 中文 |
-| **素雅横线信纸** (`cn-classic`) | 书信经典 | 像素级贴线排版（插入插画后永不跑线） | 中文 |
-| **手写墨笺** (`cn-handwriting`) | 水墨棉纸 | 温润棉纸毛边、行楷手写体、留白呼吸感 | 中文 |
-| **羊皮纸手札** (`en-parchment`) | 欧美复古 | 焦边古卷肌理、铜金双框、3D 火漆印章 | 英文 |
-| **复古牛皮纸信笺** (`en-kraft`) | 手作手账 | 纤维牛皮纸、车缝虚线边框、Caveat 英文手写体 | 英文 |
-| **简约亚麻信纸** (`en-linen`) | 现代极简 | 精细亚麻纹理、深靛墨色、花体标题与印记 | 英文 |
+| **Imperial Rice Paper** (`cn-guofeng`) | Chinese Classic | Warm Xuan texture, vermilion double border, corner motifs, vertical seal | ZH |
+| **Classic Grid Manuscript** (`cn-gaozhi`) | Manuscript Grid | True per-cell manuscript locking, celadon ink grid, 2-em indent | ZH |
+| **Ivory Ruled Letterhead** (`cn-classic`) | Classic Letter | Pixel-locked ink rules that never drift after illustrations | ZH |
+| **Ink Brush Note** (`cn-handwriting`) | Cotton Paper | Deckled cotton fiber paper, flowing Chinese brush script | ZH |
+| **Aged Parchment Folio** (`en-parchment`) | Western Vintage | Scorched vellum edges, gilt-brown borders, 3D wax seal | EN |
+| **Vintage Kraft Stationery** (`en-kraft`) | Craft Journal | Fibrous kraft paper, stitched border, Caveat handwriting | EN |
+| **Tailored Linen Letter** (`en-linen`) | Minimal Linen | Cross-woven linen texture, deep navy ink, graceful script headings | EN |
 
-> 觉得 7 套还不够？在 **「设置 → AI 信纸魔法工作室」** 中用一句话描述（例如：*“敦煌飞天暗金宣纸风”* 或 *“Victorian typewriter dossier”*），即可由 AI 现场生成并经安全清洗后加入画廊。
-
----
-
-## 🚀 30 秒极速上手
-
-环境要求：**Node.js `>= 18`**（推荐 `>= 20`）· **Python `>= 3.10`**（仅使用标准库，无需 `pip install`）。
-
-```bash
-git clone https://github.com/lyinet/neon-ai.git
-cd neon-ai
-```
-
-### 方式一：小白双击启动（推荐）
-
-无需记忆命令行，双击根目录脚本即可自动检查环境、安装依赖、构建并弹出欢迎引导页：
-
-- **macOS**：双击 `start-mac.command`（首次若被系统提示，右键 →「打开」）
-- **Windows**：双击 `start-windows.bat`
-
-### 方式二：命令行一键启动与体检
-
-```bash
-# 1. 安装依赖并构建
-npm install && npm run build
-
-# 2. 运行跨平台环境体检（Node / Python / 构建产物 / 语料 / AI 连接 / 客户端目录）
-npm run doctor
-
-# 3. 启动私人手札工坊（端口占用自动顺延 3001..3030，并自动打开默认浏览器）
-npm run cli
-```
-
-> **提示**：`.env.local` 为**完全可选项**。如果你打算用下方的零 API Key Skill / MCP，或用本机已登录的 `claude` / `gemini` / `codex` CLI，无需填写任何密钥即可直接上手；如需接入 Neon AI Gateway 或自定义 Postgres 归档，可参考 `.env.example` 复制为 `.env.local`。
+> Want something uniquely yours? Open **Settings → AI Stationery Magic Studio**, describe any mood (*"Victorian typewriter dossier"* or *"Kyoto sakura washi paper"*), and generate a safe, sanitized custom stationery live.
 
 ---
 
-## 🔌 零 API Key 接入指南
+## 🔌 Zero-API-Key Mode
 
-没有 API Key、不懂配中转站？通过标准协议直接借用你本机已登录的 AI 助手（**豆包、WorkBuddy、Claude Code、Cursor、Codex、Antigravity、OpenCode**）：
+Don't want to configure API keys or relay endpoints? Reuse any AI assistant you already have signed in (**Claude Code, WorkBuddy, Doubao, Cursor, Codex, Antigravity, OpenCode**):
 
-### 方案 A：一键安装标准 Agent Skill（`year-in-ai-letter`）
+### Option 1: Install the Standard Agent Skill (`year-in-ai-letter`)
 
-启动 Web 页面后进入 **「Skill / MCP」** 标签页，一键安装到本机已检测到的全部客户端，或在终端执行：
+Open the **Skill / MCP** tab in the web app to install with one click, or run:
 
 ```bash
-# 预览本机可安装的客户端目录
+# Preview detected local client directories
 bash skill/year-in-ai-letter/install.sh --dry-run
 
-# 自动安装到已检测到的全部客户端
+# Install into all detected local clients
 bash skill/year-in-ai-letter/install.sh
 ```
 
-也可以在网页端直接下载 `year-in-ai-letter-skill.zip`，或一键复制内置的「发给豆包 / WorkBuddy 的白话提示词」。
+You can also download `year-in-ai-letter-skill.zip` directly from the web UI or copy ready-to-use prompts for Doubao / WorkBuddy.
 
-### 方案 B：接入标准 MCP Server（JSON-RPC 2.0 over stdio）
+### Option 2: Connect the Stdio MCP Server (JSON-RPC 2.0)
 
-在 WorkBuddy / Claude Desktop / Cursor 等客户端配置中添加（完整绝对路径可在 Web「Skill / MCP」页一键复制并在线握手自检）：
+Add this block to WorkBuddy, Claude Desktop, or Cursor (copy the exact absolute path and test the handshake live inside the **Skill / MCP** tab):
 
 ```json
 {
   "mcpServers": {
     "year-in-ai-letter": {
       "command": "node",
-      "args": ["/你的项目路径/dist/mcp-server.js"]
+      "args": ["/path/to/neon-ai/dist/mcp-server.js"]
     }
   }
 }
 ```
 
-已暴露的 **6 个标准 MCP 工具**：
+**6 exposed standard MCP tools:**
 
-| 工具名 | 能力说明 |
+| Tool | Description |
 | :--- | :--- |
-| `scan_ai_memories` | 只读扫描本机 20+ AI 客户端与 `imports/`，本地脱敏更新语料库 |
-| `get_memory_context` | 读取全年脱敏项目、月度脉络与写信灵魂提示词，供宿主 AI 零密钥执笔 |
-| `import_external_memory` | 将豆包 / WorkBuddy / ChatGPT 等导出的年度总结安全存入 `imports/` |
-| `list_letter_templates` | 返回全部 7 套内置艺术信纸及自定义 AI 模板元数据 |
-| `render_and_save_letter` | 将宿主 AI 写好的长信渲染为精美信纸 HTML 并尝试归档 Postgres |
-| `illustrate_letter` | 按信纸风格自动绘制 1～3 张氛围插画并重新嵌入信纸 |
+| `scan_ai_memories` | Read-only scan across local AI clients & `imports/`, scrubbed into `full-corpus.json` |
+| `get_memory_context` | Returns redacted project arcs, monthly timelines, and writing guidance for zero-key drafting |
+| `import_external_memory` | Safely saves exported summaries from Doubao, WorkBuddy, ChatGPT, etc. into `imports/` |
+| `list_letter_templates` | Lists all 7 built-in stationeries plus custom AI-generated templates |
+| `render_and_save_letter` | Renders a host-written draft into printable stationery HTML & saves/archives it |
+| `illustrate_letter` | Generates 1–3 bespoke editorial illustrations matching the chosen stationery |
 
 ---
 
-## 🏗️ 架构与隐私防线
+## 🏗️ Architecture & Privacy
 
 ```mermaid
 flowchart LR
-  A["本机 20+ AI 客户端<br/>(严格 mode=ro 只读)"] --> C["15 项本地正则脱敏<br/>(密钥/密码/手机/邮箱/路径)"]
-  B["加密/云端平台<br/>(豆包/ChatGPT 手动导入)"] --> C
-  C --> D["Map 阶段<br/>项目记忆卡 & 月度时间轴"]
-  D --> E["Reduce 阶段<br/>中英文 2026 定论长信"]
-  E --> F["7 套手写信纸 & AI 插画<br/>(含 2x 金句海报 / 火漆封缄)"]
-  F --> G["本地 HTML/MD 珍藏<br/>(可选 Postgres & 2027 胶囊)"]
+  A["20+ Local AI Clients<br/>(strict mode=ro read-only)"] --> C["15 Local Redaction Rules<br/>(keys / pwds / phones / emails / paths)"]
+  B["Encrypted / Cloud Apps<br/>(manual import via prompts)"] --> C
+  C --> D["Map Stage<br/>Project Cards & Monthly Arcs"]
+  D --> E["Reduce Stage<br/>Definitive 2026 Letter (ZH/EN)"]
+  E --> F["7 Stationeries & AI Art<br/>(2x Posters / Wax Seal / Capsule)"]
+  F --> G["Local HTML/MD Keepsake<br/>(optional Postgres Archive)"]
 ```
 
-### 15 项本地隐私脱敏防线
+### 15 Local Redaction Rules
 
-所有文本在写入语料库或发送给任何模型之前，均在本地自动擦除并替换：
+Before any text hits disk or reaches an LLM, local regex scrubbing removes:
 
-- **凭证与密钥**：`sk-` / `ghp_` / `AIza` / `AKIA` 等 API Key、Bearer Token、JWT、数据库连接串、`sshpass`、显式与无前缀服务器密码
-- **个人身份与网络**：11 位手机号、电子邮箱、IPv4 地址、32+ 位长哈希
-- **本机路径**：macOS `/Users/<name>`、Linux `/home/<name>`、Windows `C:\Users\<name>` / `AppData\Local\Temp` 全部归一化脱敏
+- **Secrets & credentials**: API keys (`sk-`, `ghp_`, `AIza`, `AKIA`), Bearer tokens, JWTs, database URIs, `sshpass`, labeled & unlabeled server passwords
+- **PII & network**: phone numbers, emails, IPv4 addresses, 32+ char hashes
+- **Machine paths**: macOS `/Users/<name>`, Linux `/home/<name>`, Windows `C:\Users\<name>`, and `AppData\Local\Temp`
 
-> **绝不绕过加密**：对本地加密或纯云端客户端明确标注为 `encrypted`，仅通过用户授权导出至 `imports/` 目录的内容补全。自定义 API Key 以 `0o600` 权限保存在本地 `data/settings.json`，接口仅返回掩码；`.gitignore` 默认严格拦截 `.env*`、`data/`、`reports/`、`imports/`、`.neon`。
+> **No encryption bypass**: Encrypted/cloud-only apps are labeled honestly and supplemented only via user-approved files placed in `imports/`. Custom API keys are stored locally in `data/settings.json` with `0o600` permissions (never returned in plaintext). `.gitignore` strictly excludes `.env*`, `data/`, `reports/`, `imports/`, and `.neon`.
 
 ---
 
-## 🌐 跨平台与支持客户端矩阵
+## 🌐 Cross-Platform Support
 
-| 平台 | 运行时与浏览器唤起 | 扫描路径适配 |
+| OS | Runtime & Browser Launch | Scanned Directories |
 | :--- | :--- | :--- |
-| **macOS** | `python3` / `open` / `start-mac.command` | `~/Library/Application Support`、`~/.local/share` |
-| **Windows** | `python` → `py -3` / `cmd start` / `start-windows.bat` | `%APPDATA%`、`%LOCALAPPDATA%`、盘符编码目录与反斜杠兼容 |
-| **Linux** | `python3` / `xdg-open` / `npm run cli` | `~/.config`、`~/.local/share` |
+| **macOS** | `python3` / `open` / `start-mac.command` | `~/Library/Application Support`, `~/.local/share` |
+| **Windows** | `python` → `py -3` / `cmd start` / `start-windows.bat` | `%APPDATA%`, `%LOCALAPPDATA%`, backslash & drive-letter safe |
+| **Linux** | `python3` / `xdg-open` / `npm run cli` | `~/.config`, `~/.local/share` |
 
 <details>
-<summary><strong>点击展开：支持的 20+ 本机 AI 客户端与手动导入清单</strong></summary>
+<summary><strong>Expand: Supported 20+ AI Clients & Manual Import Sources</strong></summary>
 
 <br />
 
-- **本地只读自动扫描（SQLite `mode=ro` & 流式 JSONL）**：Claude Code、Devin CLI、Cursor、Codex、OpenCode、Trae CN、WorkBuddy、Phanthy Code、T3 Code、Antigravity、Gemini CLI、DeepSeek Harness、MimoCode、CodeArts、Pi、ZCode、LobeHub、OpenBot、Qoder、Qoder CN、Kiro、Qwen Code、Grok CLI。
-- **加密 / 纯云端手动导入（内置 7 套中英文一键引导提示词）**：豆包（Doubao）、DoubaoWork、ChatGPT、Claude、Gemini、Kimi、Hark（支持 `.json` 官方导出、`.jsonl`、`.md`、`.txt`、`.csv` 拖拽导入）。
+- **Auto Read-Only Scan (SQLite `mode=ro` & streaming JSONL)**: Claude Code, Devin CLI, Cursor, Codex, OpenCode, Trae CN, WorkBuddy, Phanthy Code, T3 Code, Antigravity, Gemini CLI, DeepSeek Harness, MimoCode, CodeArts, Pi, ZCode, LobeHub, OpenBot, Qoder, Qoder CN, Kiro, Qwen Code, Grok CLI.
+- **Manual Import (7 built-in bilingual guide prompts)**: Doubao, DoubaoWork, ChatGPT, Claude, Gemini, Kimi, Hark (`.json`, `.jsonl`, `.md`, `.txt`, `.csv`).
 
 </details>
 
 <details>
-<summary><strong>点击展开：完整 CLI 命令大全</strong></summary>
+<summary><strong>Expand: Full CLI Reference</strong></summary>
 
 ```bash
-# 全盘只读扫描（输出脱敏后的 data/full-corpus.json）
+# Full read-only scan -> redacted data/full-corpus.json
 npm run extract:full
 
-# 按数据源类别或名称筛选扫描
+# Filter by category or source name
 python3 scripts/extract_full.py --categories "coding,import"
 python3 scripts/extract_full.py --sources "Claude Code,Devin CLI,Official Imports"
 python3 scripts/extract_full.py --exclude "T3 Code,ZCode"
 
-# 完整 Map-Reduce 流程：扫描 -> 建档 -> 写信 -> 渲染信纸 -> 归档
+# Full Map-Reduce pipeline: scan -> dossier -> letter -> render -> archive
 npm run review
 
-# 快速重写（跳过重扫 / 复用已有全量记忆档案生成英文定论信）
+# Fast rewrite reusing existing corpus/dossier for an English Vintage Kraft letter
 npm run review:fast
 node dist/run-letter.js --skip-extract --reuse-dossier --lang en --template en-kraft
 
-# 宿主 AI 写完 Markdown 后直接命令行渲染艺术信纸
+# Render a Markdown draft directly onto art stationery
 node dist/render-cli.js --list-templates
-node dist/render-cli.js --input draft.md --template cn-guofeng --source "WorkBuddy"
+node dist/render-cli.js --input draft.md --template en-parchment --source "Cursor"
 
-# 启动主 CLI（支持 --port / --no-open / --welcome / --lang / --doctor / --mcp / --scan）
+# Main CLI (--port / --no-open / --welcome / --lang / --doctor / --mcp / --scan)
 node dist/cli.js --help
 
-# 启动标准 stdio MCP Server
+# Start the stdio MCP Server
 npm run mcp
 ```
 
@@ -257,18 +264,18 @@ npm run mcp
 
 ---
 
-## 🤝 参与贡献与许可
+## 🤝 Contributing & License
 
-- 欢迎通过 [GitHub Issues](https://github.com/lyinet/neon-ai/issues) 反馈新 AI 客户端的本地目录路径、分享你设计的艺术信纸配色，或提交 Pull Request。
-- 版本更新记录详见 [CHANGELOG.md](./CHANGELOG.md)。
-- 本项目基于 [MIT License](./LICENSE) 开源发布。
+- Share new client storage paths, custom stationery presets, or bug reports via [GitHub Issues](https://github.com/lyinet/neon-ai/issues) and Pull Requests.
+- See [CHANGELOG.md](./CHANGELOG.md) for release notes.
+- Released under the [MIT License](./LICENSE).
 
 <div align="center">
 
 <br />
 
-*愿每一行曾被你认真追问过的文字，都在岁末回到你手中，化作下一年的光。*
+*May every question you cared enough to ask find its way back to you at year's end, and light up the year ahead.*
 
-如果这个小工坊打动了你，欢迎点一颗 **⭐ Star**，也欢迎在新年到来前写下属于你的那封信。
+If this workshop resonated with you, consider leaving a **⭐ Star** on GitHub.
 
 </div>
