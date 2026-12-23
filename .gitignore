@@ -1,0 +1,27 @@
+# 依赖与构建产物
+node_modules/
+dist/
+*.tgz
+
+# Python 缓存
+scripts/__pycache__/
+__pycache__/
+*.pyc
+*.pyo
+
+# 本地密钥与环境配置（仅放行占位模板 .env.example）
+.env
+.env.*
+!.env.example
+.neon
+
+# 个人 AI 记忆语料、导入记录、私密设置与生成的年度信件（绝不提交到仓库）
+data/
+reports/
+imports/
+
+# 系统与编辑器临时文件
+.DS_Store
+Thumbs.db
+*.log
+*.swp

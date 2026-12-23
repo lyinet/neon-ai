@@ -1,0 +1,70 @@
+{
+  "name": "year-in-ai-letter",
+  "version": "1.0.0",
+  "description": "本地优先、15 项隐私脱敏、支持零 API Key（Agent Skill / MCP）的个人 AI 记忆档案与 2026 年度艺术信纸长信工坊",
+  "keywords": [
+    "ai-memory",
+    "year-in-review",
+    "year-end-letter",
+    "mcp-server",
+    "agent-skill",
+    "local-first",
+    "privacy",
+    "stationery",
+    "claude-code",
+    "cursor",
+    "codex",
+    "workbuddy",
+    "doubao"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "bin": {
+    "year-in-ai-letter": "./dist/cli.js",
+    "year-letter": "./dist/cli.js",
+    "year-letter-mcp": "./dist/mcp-server.js"
+  },
+  "files": [
+    "dist/**",
+    "public/**",
+    "scripts/*.py",
+    "skill/**",
+    "start-mac.command",
+    "start-windows.bat",
+    ".env.example",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "tsc && node -e \"const fs=require('node:fs'); for (const p of ['dist/cli.js','dist/mcp-server.js']) if (fs.existsSync(p)) { try { fs.chmodSync(p, 0o755); } catch {} }\"",
+    "start": "node dist/server.js",
+    "cli": "node dist/cli.js",
+    "doctor": "node dist/cli.js --doctor",
+    "dev": "npm run build && node dist/cli.js",
+    "extract:full": "python3 scripts/extract_full.py",
+    "review": "npm run build && node dist/run-letter.js",
+    "review:fast": "npm run build && node dist/run-letter.js --skip-extract",
+    "mcp": "node dist/mcp-server.js",
+    "render-letter": "node dist/render-cli.js",
+    "test:ai": "node dist/call-model.js",
+    "prepack": "npm run clean && npm run build"
+  },
+  "dependencies": {
+    "@neon/ai-sdk-provider": "latest",
+    "@neon/config": "^1.18.2",
+    "@neon/env": "^2.1.31",
+    "@neondatabase/serverless": "latest",
+    "ai": "latest",
+    "dotenv": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}
