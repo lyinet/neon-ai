@@ -1,139 +1,274 @@
-# 2026 Year-End Letter · Private Stationery Workshop
+<div align="center">
 
-[中文文档](./README.md)
+<img src="https://img.shields.io/badge/2026-Year--End_Letter_Workshop-a8422b?style=for-the-badge&labelColor=27201b" alt="2026 Year-End Letter Workshop" />
 
-> **A year remembered, written on paper.**  
-> A **local-first, privacy-redacted, zero-API-key-ready** personal AI memory archive and year-end letter studio.
+# Year-in-AI Letter
 
-Instead of reducing your year to cold prompt counts or tool leaderboards, **Year-in-AI Letter** performs a **strictly read-only** scan across 20+ local AI assistants (plus guided imports from encrypted or cloud tools like Doubao, ChatGPT, Claude, Gemini, and Kimi), scrubs sensitive data locally with **15 privacy redaction rules**, and synthesizes your projects, detours, highs, exhaustion, and blind spots via **Map-Reduce** into a deeply personal letter—rendered on **7 museum-grade Chinese & Western art stationeries** with **bespoke AI illustrations**, a **vintage wax-seal unsealing ritual**, an **HD Quote Poster Studio**, a **2026 Soul Portrait**, and a **2027 Reply Time Capsule**.
+**Local-First Personal AI Memory Archive & Art-Stationery Letter Workshop**
+
+> *A year remembered, written on paper — to the person you are becoming.*  
+> An open-source, **local-first, privacy-scrubbed, zero-API-key-friendly** workshop that turns a year of conversations across 20+ AI assistants into a heartfelt letter on handcrafted stationery.
+
+<p>
+  <a href="https://github.com/lyinet/neon-ai/stargazers"><img src="https://img.shields.io/github/stars/lyinet/neon-ai?style=flat-square&color=a8422b" alt="GitHub Stars" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-2c6e56?style=flat-square" alt="License MIT" /></a>
+  <img src="https://img.shields.io/badge/Node.js-%3E%3D18-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js >= 18" />
+  <img src="https://img.shields.io/badge/Python-%3E%3D3.10_stdlib-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python >= 3.10" />
+  <img src="https://img.shields.io/badge/OS-macOS_%7C_Windows_%7C_Linux-4e433a?style=flat-square" alt="Cross Platform" />
+  <img src="https://img.shields.io/badge/Protocol-MCP_%7C_Agent_Skill-9b6a1e?style=flat-square" alt="MCP & Agent Skill" />
+  <img src="https://img.shields.io/badge/API_Key-Optional_(Zero--Key)-2c6e56?style=flat-square" alt="Zero API Key Supported" />
+</p>
+
+<p>
+  <a href="./README.md">简体中文</a> ·
+  <strong>English</strong> ·
+  <a href="#-screenshots">Screenshots</a> ·
+  <a href="#-quick-start-in-30-seconds">Quick Start</a> ·
+  <a href="#-zero-api-key-mode">Zero API Key</a> ·
+  <a href="#-architecture--privacy">Architecture & Privacy</a> ·
+  <a href="./CHANGELOG.md">Changelog</a>
+</p>
+
+<br />
+
+<img src="./docs/screenshots/hero-letter.jpg" width="92%" alt="Vintage Kraft English Year-End Letter preview" />
+
+<sub><em>▲ Real 2026 English year-end letter rendered on Vintage Kraft Stationery with Caveat handwriting, seamless bilingual navigation, and zero KPI jargon.</em></sub>
+
+</div>
+
+<br />
+
+## ✨ Why This Project Exists
+
+Most "year-in-review" dashboards feel like cold spreadsheets: *"You sent 1,248 prompts and opened your top app 312 times."*  
+What actually matters at the end of a year is **what kept you awake at 2 AM, the projects you refused to settle on, the weird detours that revealed your real curiosity, and the quiet fatigue between the lines.**
+
+| Typical AI Wrapped | Year-in-AI Letter Workshop |
+| :--- | :--- |
+| 📊 Tool-usage leaderboards & prompt counts | ✉️ A **1,800–3,000 word** (or 3,000–5,000 Chinese char) candid, warm letter spanning your whole year |
+| ☁️ Upload raw chat logs to a random cloud site | 🛡️ **Strict read-only local scan + 15 local regex redaction rules** before anything leaves your device |
+| 🔑 Mandatory API keys & proxy configs | 🔌 Built-in **Agent Skill & stdio MCP Server** — borrow the AI client you already signed into |
+| 📄 Flat markdown dump | 🖋️ **7 handcrafted Chinese & Western stationeries**, AI template design, **wax-seal envelope**, **2x quote posters**, & **2027 time capsules** |
 
 ---
 
-## Highlights
+## 📸 Screenshots
 
-- **No Tool Leaderboards, No Corporate KPI Tone**: Weaves your actual year—projects, late-night questions, creative detours, recurring tensions, and quiet turning points—into a candid 1,800–3,000 word English letter (or 3,000–5,000 Chinese chars).
-- **20+ Local Sources + Multi-Format Guided Imports**:
-  - Read-only scanners for Claude Code, Devin CLI, Cursor, Codex, OpenCode, Trae CN, WorkBuddy, Phanthy Code, T3 Code, Antigravity, Gemini CLI, DeepSeek Harness, MimoCode, CodeArts, Pi, ZCode, LobeHub, OpenBot, Qoder, Kiro, and Qwen.
-  - Built-in bilingual guided export prompts for encrypted/cloud assistants (Doubao, DoubaoWork, ChatGPT, Claude, Gemini, Kimi, Hark) supporting `.json` (including official ChatGPT/Claude exports), `.jsonl`, `.md`, `.txt`, and `.csv`.
-- **15-Rule Local Privacy Redaction**: Automatically redacts API keys (`sk-`/`ghp_`/`AIza`/`AKIA`), Bearer tokens, JWTs, database URIs, `sshpass` flags, explicit & prefix-less server passwords, phone numbers, email addresses, IPv4 addresses, 32+ char hex hashes, and local home paths before any text leaves your machine.
-- **7 Built-in Art Stationeries + AI Template Studio + Editorial Illustrations**:
-  - Western: `Aged Parchment Folio` (3D wax seal), `Vintage Kraft Stationery`, `Tailored Linen Letter`
-  - Chinese: `Imperial Rice Paper`, `Classic Grid Manuscript` (line-locked grid), `Ivory Ruled Letterhead`, `Ink Brush Note`
-  - Describe any style in plain text to generate sanitized custom stationery live, and paint bespoke editorial illustrations ready for printable HTML/PDF export.
-- **Zero-API-Key Mode (Standard Agent Skill + MCP Server)**: Don't want to configure API keys? Install the bundled `year-in-ai-letter` Agent Skill into WorkBuddy, Claude Code, Codex, Cursor, Antigravity, or OpenCode—or connect our zero-dependency stdio MCP Server (6 tools)—so your already-signed-in AI writes and renders the letter directly.
-- **Tactile, Shareable Keepsake Features**:
-  - **One-Click Bilingual UI (`中 / EN`)** & vintage welcome onboarding
-  - **Wax-Seal Envelope Unsealing Ritual**
-  - **2x HD Quote Poster Studio** (Canvas export in `3:4`, `1:1`, and `16:9` PNG with curated quotes and optional AI illustrations)
-  - **2026 Soul Portrait & Curiosity Cabinet** (dynamic archetypes, interactive keyword cloud, cross-domain question specimens, monthly cadence timeline)
-  - **2027 Reply Time Capsule** (seal a reply to your future self with countdown tracking, saved locally and optionally synced to Postgres)
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/poster-studio.jpg" alt="Quote Poster Studio 2x PNG preview" /><br />
+      <sub><strong>Quote Poster Studio (2x PNG)</strong><br />Auto-extracts quotes onto 7 stationery skins with AI art (`3:4` / `1:1` / `16:9`)</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/envelope-unseal.jpg" alt="Vintage wax-seal envelope unsealing ritual" /><br />
+      <sub><strong>Wax-Seal Unsealing Ritual</strong><br />3D embossed vermilion wax seal with smooth flap-open animation</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/welcome-en.jpg" alt="Bilingual Welcome Guide English" /><br />
+      <sub><strong>Bilingual Welcome Guide (English)</strong><br />Eastern rice paper meets Western parchment on first launch</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/welcome-zh.jpg" alt="Bilingual Welcome Guide Chinese" /><br />
+      <sub><strong>Bilingual Welcome Guide (Chinese)</strong><br />One-click switch updates UI, stationery, and prompts live</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="./docs/screenshots/stationery-workshop.jpg" width="96%" alt="Stationery Template Gallery and Multi-Provider AI settings" /><br />
+      <sub><strong>Stationery Gallery · AI Magic Studio · 4-Role Multi-Provider Setup</strong><br />7 built-in Chinese & Western handwritten templates, AI custom style generation, and flexible Writer / Mapper / Template / Illustrator routing</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## 30-Second Quick Start (macOS / Windows / Linux)
+## 🖋️ 7 Handcrafted Stationery Templates
 
-### Option A: One-Click Double-Click Launcher (Recommended for Non-Developers)
-No terminal commands needed—just double-click the launcher in the project root. It checks Node.js, installs dependencies, builds on first run, picks an available port, and opens the bilingual welcome guide in your browser:
-- **macOS**: Double-click `start-mac.command` (right-click -> Open on first run if Gatekeeper prompts)
+| Template | Style | Craft & Typography Highlights | Locale |
+| :--- | :--- | :--- | :---: |
+| **Imperial Rice Paper** (`cn-guofeng`) | Chinese Classic | Warm Xuan texture, vermilion double border, corner motifs, vertical seal | ZH |
+| **Classic Grid Manuscript** (`cn-gaozhi`) | Manuscript Grid | True per-cell manuscript locking, celadon ink grid, 2-em indent | ZH |
+| **Ivory Ruled Letterhead** (`cn-classic`) | Classic Letter | Pixel-locked ink rules that never drift after illustrations | ZH |
+| **Ink Brush Note** (`cn-handwriting`) | Cotton Paper | Deckled cotton fiber paper, flowing Chinese brush script | ZH |
+| **Aged Parchment Folio** (`en-parchment`) | Western Vintage | Scorched vellum edges, gilt-brown borders, 3D wax seal | EN |
+| **Vintage Kraft Stationery** (`en-kraft`) | Craft Journal | Fibrous kraft paper, stitched border, Caveat handwriting | EN |
+| **Tailored Linen Letter** (`en-linen`) | Minimal Linen | Cross-woven linen texture, deep navy ink, graceful script headings | EN |
+
+> Want something uniquely yours? Open **Settings → AI Stationery Magic Studio**, describe any mood (*"Victorian typewriter dossier"* or *"Kyoto sakura washi paper"*), and generate a safe, sanitized custom stationery live.
+
+---
+
+## 🚀 Quick Start in 30 Seconds
+
+Requirements: **Node.js `>= 18`** (recommended `>= 20`) · **Python `>= 3.10`** (stdlib only — zero `pip install`).
+
+```bash
+git clone https://github.com/lyinet/neon-ai.git
+cd neon-ai
+```
+
+### Option A: Double-Click Launchers (No Terminal Required)
+
+Automatically checks Node.js, installs dependencies if missing, builds the project, finds a free port, and opens the bilingual welcome guide in your browser:
+
+- **macOS**: Double-click `start-mac.command` (right-click → Open on first run if Gatekeeper prompts)
 - **Windows**: Double-click `start-windows.bat`
 
-### Option B: Unified CLI & Environment Doctor
-Prerequisites: Node.js `>= 18` (recommended `>= 20`) and Python `>= 3.10` (standard library only—zero `pip install` required).
+### Option B: CLI & Cross-Platform Doctor
 
 ```bash
 # 1. Install dependencies and build
-npm install
-npm run build
+npm install && npm run build
 
-# 2. Run cross-platform environment doctor (Node, Python, build, corpus, AI config & Skill folders)
+# 2. Check Node, Python, build outputs, corpus, AI config, and local client folders
 npm run doctor
-# Or directly: node dist/cli.js --doctor
 
-# 3. Start the Workshop (auto-selects a free port and opens your default browser)
+# 3. Launch workshop (auto-picks a free port 3000..3030 and opens your browser)
 npm run cli
-# Flags: --port 3000 | --no-open | --welcome | --lang en | --scan | --mcp | --help
-
-# After npm link or publishing, launch anywhere via npx:
-npx year-in-ai-letter --welcome
 ```
 
-> Environment variables are **optional**: skip `.env.local` if you use Zero-Key Skill/MCP or signed-in local CLIs. To enable Neon AI Gateway or Postgres archiving, copy `.env.example` to `.env.local`.
-
-### Cross-Platform Support
-- **macOS**: Full read-only scanning across `~/Library/Application Support` & `~/.local/share` plus native `open` browser launch.
-- **Windows**: Supports `%APPDATA%` / `%LOCALAPPDATA%` layouts, cross-platform `pathlib` read-only SQLite URIs, `python` / `py -3` auto-detection, and `C:\Users\<name>` privacy path redaction.
-- **Linux**: Supports `~/.config` / `~/.local/share` layouts and `xdg-open` browser launch.
+> **Note**: `.env.local` is **optional**. Skip it entirely when using Zero-API-Key Agent Skill / MCP mode or local signed-in CLIs (`claude` / `gemini` / `codex`). Copy `.env.example` to `.env.local` only if you want Neon AI Gateway or Postgres archiving.
 
 ---
 
-## Zero-API-Key Setup (Skill & MCP)
+## 🔌 Zero-API-Key Mode
+
+Don't want to configure API keys or relay endpoints? Reuse any AI assistant you already have signed in (**Claude Code, WorkBuddy, Doubao, Cursor, Codex, Antigravity, OpenCode**):
 
 ### Option 1: Install the Standard Agent Skill (`year-in-ai-letter`)
-Use the **Skill / MCP** tab in the Web UI for one-click installation, or run:
+
+Open the **Skill / MCP** tab in the web app to install with one click, or run:
+
 ```bash
 # Preview detected local client directories
 bash skill/year-in-ai-letter/install.sh --dry-run
 
-# Install to all detected clients (WorkBuddy / Claude Code / Codex / Cursor / Antigravity / OpenCode)
+# Install into all detected local clients
 bash skill/year-in-ai-letter/install.sh
 ```
-You can also download `year-in-ai-letter-skill.zip` from the Web UI or copy ready-made prompts for Doubao / WorkBuddy.
 
-### Option 2: Connect the Built-In MCP Server (JSON-RPC 2.0 over stdio)
-Add to your WorkBuddy / Claude Desktop / Cursor MCP configuration (exact paths and live handshake self-test are available in the **Skill / MCP** tab):
+You can also download `year-in-ai-letter-skill.zip` directly from the web UI or copy ready-to-use prompts for Doubao / WorkBuddy.
+
+### Option 2: Connect the Stdio MCP Server (JSON-RPC 2.0)
+
+Add this block to WorkBuddy, Claude Desktop, or Cursor (copy the exact absolute path and test the handshake live inside the **Skill / MCP** tab):
+
 ```json
 {
   "mcpServers": {
     "year-in-ai-letter": {
       "command": "node",
-      "args": ["/absolute/path/to/dist/mcp-server.js"]
+      "args": ["/path/to/neon-ai/dist/mcp-server.js"]
     }
   }
 }
 ```
-Exposed tools: `scan_ai_memories`, `get_memory_context`, `import_external_memory`, `list_letter_templates`, `render_and_save_letter`, and `illustrate_letter`.
+
+**6 exposed standard MCP tools:**
+
+| Tool | Description |
+| :--- | :--- |
+| `scan_ai_memories` | Read-only scan across local AI clients & `imports/`, scrubbed into `full-corpus.json` |
+| `get_memory_context` | Returns redacted project arcs, monthly timelines, and writing guidance for zero-key drafting |
+| `import_external_memory` | Safely saves exported summaries from Doubao, WorkBuddy, ChatGPT, etc. into `imports/` |
+| `list_letter_templates` | Lists all 7 built-in stationeries plus custom AI-generated templates |
+| `render_and_save_letter` | Renders a host-written draft into printable stationery HTML & saves/archives it |
+| `illustrate_letter` | Generates 1–3 bespoke editorial illustrations matching the chosen stationery |
 
 ---
 
-## Privacy & Security Guarantees
+## 🏗️ Architecture & Privacy
 
-1. **Strictly Read-Only Scanning**: Every SQLite database is opened with `file:<path>?mode=ro` URI mode and indexed/limited queries—never mutating or locking source apps.
-2. **Never Bypasses Encryption**: Encrypted or cloud-only apps are transparently listed and supplemented only through explicit user exports in `imports/`.
-3. **15 Local Redaction Checks**: Sensitive credentials, PII, and absolute home paths are scrubbed locally before dossier creation or letter writing.
-4. **Safe Secret Storage & Git Hygiene**: Custom API keys saved via Settings use `0o600` file permissions and are only returned masked; `.gitignore` strictly excludes `.env*`, `data/`, `reports/`, and `imports/`.
+```mermaid
+flowchart LR
+  A["20+ Local AI Clients<br/>(strict mode=ro read-only)"] --> C["15 Local Redaction Rules<br/>(keys / pwds / phones / emails / paths)"]
+  B["Encrypted / Cloud Apps<br/>(manual import via prompts)"] --> C
+  C --> D["Map Stage<br/>Project Cards & Monthly Arcs"]
+  D --> E["Reduce Stage<br/>Definitive 2026 Letter (ZH/EN)"]
+  E --> F["7 Stationeries & AI Art<br/>(2x Posters / Wax Seal / Capsule)"]
+  F --> G["Local HTML/MD Keepsake<br/>(optional Postgres Archive)"]
+```
+
+### 15 Local Redaction Rules
+
+Before any text hits disk or reaches an LLM, local regex scrubbing removes:
+
+- **Secrets & credentials**: API keys (`sk-`, `ghp_`, `AIza`, `AKIA`), Bearer tokens, JWTs, database URIs, `sshpass`, labeled & unlabeled server passwords
+- **PII & network**: phone numbers, emails, IPv4 addresses, 32+ char hashes
+- **Machine paths**: macOS `/Users/<name>`, Linux `/home/<name>`, Windows `C:\Users\<name>`, and `AppData\Local\Temp`
+
+> **No encryption bypass**: Encrypted/cloud-only apps are labeled honestly and supplemented only via user-approved files placed in `imports/`. Custom API keys are stored locally in `data/settings.json` with `0o600` permissions (never returned in plaintext). `.gitignore` strictly excludes `.env*`, `data/`, `reports/`, `imports/`, and `.neon`.
 
 ---
 
-## CLI Reference
+## 🌐 Cross-Platform Support
+
+| OS | Runtime & Browser Launch | Scanned Directories |
+| :--- | :--- | :--- |
+| **macOS** | `python3` / `open` / `start-mac.command` | `~/Library/Application Support`, `~/.local/share` |
+| **Windows** | `python` → `py -3` / `cmd start` / `start-windows.bat` | `%APPDATA%`, `%LOCALAPPDATA%`, backslash & drive-letter safe |
+| **Linux** | `python3` / `xdg-open` / `npm run cli` | `~/.config`, `~/.local/share` |
+
+<details>
+<summary><strong>Expand: Supported 20+ AI Clients & Manual Import Sources</strong></summary>
+
+<br />
+
+- **Auto Read-Only Scan (SQLite `mode=ro` & streaming JSONL)**: Claude Code, Devin CLI, Cursor, Codex, OpenCode, Trae CN, WorkBuddy, Phanthy Code, T3 Code, Antigravity, Gemini CLI, DeepSeek Harness, MimoCode, CodeArts, Pi, ZCode, LobeHub, OpenBot, Qoder, Qoder CN, Kiro, Qwen Code, Grok CLI.
+- **Manual Import (7 built-in bilingual guide prompts)**: Doubao, DoubaoWork, ChatGPT, Claude, Gemini, Kimi, Hark (`.json`, `.jsonl`, `.md`, `.txt`, `.csv`).
+
+</details>
+
+<details>
+<summary><strong>Expand: Full CLI Reference</strong></summary>
 
 ```bash
-# Full read-only local scan -> data/full-corpus.json
+# Full read-only scan -> redacted data/full-corpus.json
 npm run extract:full
 
-# Filtered scan by category or source name
+# Filter by category or source name
 python3 scripts/extract_full.py --categories "coding,import"
 python3 scripts/extract_full.py --sources "Claude Code,Devin CLI,Official Imports"
 python3 scripts/extract_full.py --exclude "T3 Code,ZCode"
 
-# Full Map-Reduce pipeline: scan -> dossier -> letter -> stationery -> archive
+# Full Map-Reduce pipeline: scan -> dossier -> letter -> render -> archive
 npm run review
 
-# Fast English definitive letter reusing existing dossier on vintage kraft stationery
+# Fast rewrite reusing existing corpus/dossier for an English Vintage Kraft letter
+npm run review:fast
 node dist/run-letter.js --skip-extract --reuse-dossier --lang en --template en-kraft
 
-# Render a host-AI-written Markdown letter onto art stationery
+# Render a Markdown draft directly onto art stationery
 node dist/render-cli.js --list-templates
-node dist/render-cli.js --input draft.md --template en-parchment --source "Claude Code"
+node dist/render-cli.js --input draft.md --template en-parchment --source "Cursor"
 
-# Start stdio MCP server directly
+# Main CLI (--port / --no-open / --welcome / --lang / --doctor / --mcp / --scan)
+node dist/cli.js --help
+
+# Start the stdio MCP Server
 npm run mcp
 ```
 
+</details>
+
 ---
 
-## Changelog & License
+## 🤝 Contributing & License
 
-- Release history: [CHANGELOG.md](./CHANGELOG.md)
+- Share new client storage paths, custom stationery presets, or bug reports via [GitHub Issues](https://github.com/lyinet/neon-ai/issues) and Pull Requests.
+- See [CHANGELOG.md](./CHANGELOG.md) for release notes.
 - Released under the [MIT License](./LICENSE).
 
-May every honest question you asked this year return to you as warmth and clarity for the next.
+<div align="center">
+
+<br />
+
+*May every question you cared enough to ask find its way back to you at year's end, and light up the year ahead.*
+
+If this workshop resonated with you, consider leaving a **⭐ Star** on GitHub.
+
+</div>
