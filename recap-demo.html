@@ -1,0 +1,1724 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Neon · Your year in AI</title>
+<style>
+:root {
+  --cyan: #83f4ff;
+  --mist: #a5c0cd;
+  --line: #9aeaff35;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --serif: Georgia, "Times New Roman", "Songti SC", "Noto Serif CJK SC", serif;
+  font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  color: white;
+  background: #020509;
+}
+:root:lang(zh-TW) {
+  --serif: Georgia, "Times New Roman", "Songti TC", "Noto Serif CJK TC", serif;
+  font-family: "Helvetica Neue", Arial, "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, p, h1, h2 { margin: 0; }
+body { height: 100vh; height: 100dvh; overflow: hidden; }
+body, #viewer { display: grid; place-items: center; }
+button, select { border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; background: transparent; touch-action: manipulation; }
+button, .locale { -webkit-tap-highlight-color: transparent; transition: color .2s, background .2s, transform .2s; }
+button:focus-visible, .locale:focus-within { outline: 2px solid var(--cyan); outline-offset: 3px; }
+button:active { transform: scale(.95); }
+svg { width: 22px; height: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+#sky { position: fixed; width: 100%; height: 100%; inset: 0; pointer-events: none; }
+#viewer { width: 100%; height: 100%; position: relative; overflow: hidden; }
+#stage {
+  position: absolute; width: 450px; height: 800px; isolation: isolate; background: #030810;
+  overflow: hidden; touch-action: pan-y pinch-zoom; user-select: none; font-variant-numeric: tabular-nums;
+}
+@media (min-aspect-ratio: 4/5) and (min-height: 520px) {
+  #stage { border-radius: 24px; box-shadow: 0 0 0 1px #aeeeff22, 0 26px 84px #000a; }
+}
+.layer, .shot { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#aura { width: 440px; height: 440px; will-change: transform, opacity; }
+#space { width: 510px; height: 876px; left: -30px; top: -38px; }
+.shot { transform-origin: 50% 44%; }
+header, .brand, .tools, .locale, .round, .action, #transport, .controls, #chapters, #readout {
+  display: flex; align-items: center; justify-content: center;
+}
+header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-between; }
+.brand { gap: 10px; font-weight: 600; letter-spacing: 3px; font-size: 16px; }
+.brand svg { height: 28px; width: 28px; color: var(--cyan); }
+#sample { border-left: 1px solid #aacdd94d; padding-left: 12px; font-size: 11px; font-weight: 500; letter-spacing: 1px; color: var(--mist); }
+.tools { gap: 4px; }
+.round, .locale { width: 44px; height: 44px; border-radius: 24px; color: #d6e9ef; }
+.locale { position: relative; font-size: 14px; font-weight: 500; gap: 6px; width: 60px; }
+.locale svg { width: 13px; height: 13px; stroke-width: 2; }
+#locale { opacity: 0; position: absolute; inset: 0; width: 100%; }
+@media (hover: hover) {
+  .round:hover, .locale:hover, #chapters:hover, .choice:hover { color: white; background: #a1f5ff14; }
+  .action:hover { background: #befaff; box-shadow: 0 0 34px #47dfff38; }
+  .step:hover::before { background: #9af4ff8a; }
+}
+.line {
+  position: absolute; text-wrap: balance; overflow-wrap: anywhere; white-space: pre-line;
+  font-size: 18px; line-height: 1.4; letter-spacing: -.015em; color: #d5e4eb;
+}
+.center { text-align: center; }
+.kicker, .tag { font-size: 12px; text-transform: uppercase; line-height: 1.3; font-weight: 600; letter-spacing: .18em; color: var(--cyan); }
+.kicker:lang(zh), .tag:lang(zh) { font-size: 14px; letter-spacing: .22em; }
+.gem { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.gem::before, .gem::after { content: ""; width: 36px; height: 1px; background: linear-gradient(90deg, transparent, #87e7f999); }
+.gem::after { transform: rotate(180deg); }
+.title, .hello, .number, .stat, .word { font-weight: 500; color: #fff; font-size: 45px; letter-spacing: -.048em; line-height: 1.08; }
+.title:lang(zh), .hello:lang(zh), .word:lang(zh) { letter-spacing: .015em; font-weight: 550; }
+.hello { font-size: 66px; font-weight: 600; }
+.ask { font-size: 25px; color: #d7e9ed; letter-spacing: -.02em; }
+.number { font-size: 84px; letter-spacing: -.063em; }
+.giant { font-size: 105px; }
+.stat { font-size: 55px; letter-spacing: -.04em; }
+.small { font-size: 15px; line-height: 1.5; color: var(--mist); letter-spacing: .01em; }
+.mono { font: 13px/1.3 var(--mono); letter-spacing: .06em; }
+.note { color: #e1f1f6; line-height: 1.48; font-size: 18px; }
+.accent { color: var(--cyan); }
+.white { color: white; }
+.word { font-size: 71px; font-family: var(--serif); letter-spacing: -.05em; }
+.word:lang(zh) { letter-spacing: .14em; text-indent: .14em; }
+.quote { font: 31px/1.21 var(--serif); color: #fff; letter-spacing: -.024em; }
+.quote:lang(zh) { font-size: 27px; line-height: 1.48; letter-spacing: .025em; }
+.passage { font-size: 34px; }
+.ink { text-shadow: 0 1px 6px #000, 0 0 22px #031321; }
+.rule { position: absolute; height: 1px; background: linear-gradient(90deg, #86dde563, #c3f6ff11); }
+#launch, #outro { position: absolute; left: 0; right: 0; text-align: center; }
+#launch { top: 632px; }
+.action {
+  margin: auto; min-width: 222px; padding: 0 30px; height: 56px; gap: 12px;
+  background: var(--cyan); color: #02141c; font-size: 18px; font-weight: 600; border-radius: 40px;
+  box-shadow: 0 0 36px #24d8ff26;
+}
+.action svg { width: 19px; height: 19px; stroke-width: 2; }
+#duration { margin-top: 21px; font-size: 13px; letter-spacing: .065em; color: var(--mist); }
+#narration { position: absolute; top: 609px; height: 82px; left: 84px; right: 27px; display: flex; align-items: center; }
+#subtitle { font-size: 17px; color: #f0f8fa; line-height: 1.39; text-wrap: pretty; }
+#subtitle:lang(zh) { letter-spacing: .025em; line-height: 1.5; }
+#progress { position: absolute; left: 26px; right: 26px; top: 689px; display: flex; height: 39px; }
+.step { flex: 1; position: relative; }
+.step::before, .step i { content: ""; position: absolute; top: 18px; height: 3px; border-radius: 4px; left: 2px; right: 2px; background: #c2f7ff33; }
+.step i { transform-origin: 0 50%; background: #9bf7ff; }
+#transport { position: absolute; inset: auto 22px 19px; height: 54px; justify-content: space-between; }
+#chapters, #readout { width: 90px; font: 14px var(--mono); color: #bdd3de; height: 42px; border-radius: 22px; }
+#chapters { gap: 9px; }
+#chapters svg { width: 18px; }
+#readout { justify-content: flex-end; padding-right: 9px; }
+.controls { gap: 7px; }
+#toggle { background: #effdff; color: #05131a; width: 48px; height: 48px; }
+#toggle svg { width: 20px; }
+#outro { top: 620px; display: flex; gap: 10px; justify-content: center; }
+#outro button { margin: 0; min-width: 0; height: 50px; font-size: 16px; padding: 0 20px; gap: 8px; }
+#again { background: #baf0ff0c; border: 1px solid #baf0ff47; color: white; box-shadow: none; }
+#notice { position: absolute; top: 75px; left: 35px; width: 380px; padding: 13px 18px; background: #102532; border-radius: 12px; text-align: center; font-size: 15px; pointer-events: none; }
+#menu { position: absolute; inset: 0; background: #040e17f7; padding: 30px; }
+#menu h2 { font-size: 26px; font-weight: 500; height: 52px; }
+#close { position: absolute; right: 23px; top: 23px; }
+.choice { width: 100%; height: 57px; border-top: 1px solid #bcefff1e; display: flex; align-items: center; font-size: 18px; text-align: left; gap: 21px; }
+.choice span { font: 14px var(--mono); color: var(--mist); }
+.choice[aria-current], .choice[aria-current] span { color: var(--cyan); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main id="viewer">
+  <div id="stage">
+    <div id="film">
+      <canvas id="space" class="layer" aria-hidden="true"></canvas>
+      <div id="camera" class="layer"></div>
+      <canvas id="aura" class="layer" aria-hidden="true"></canvas>
+      <canvas id="companion" class="layer" aria-hidden="true"></canvas>
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 32 32" aria-hidden="true" stroke-width="1.8">
+            <path d="M2 19C8 19 9 6 16 6S24 19 30 19M2 24C9 24 11 11 16 11S23 24 30 24M2 14C9 14 10 27 16 27S23 14 30 14"/>
+          </svg>
+          NEON<span id="sample"></span>
+        </div>
+        <div class="tools">
+          <button class="round" id="sound"></button>
+          <label class="locale">
+            <span id="language"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+            <select id="locale">
+              <option value="en" lang="en">English</option>
+              <option value="zh-CN" lang="zh-CN">简体中文</option>
+              <option value="zh-TW" lang="zh-TW">繁體中文</option>
+            </select>
+          </label>
+        </div>
+      </header>
+      <div id="launch">
+        <button id="start" class="action"></button>
+        <p id="duration"></p>
+      </div>
+      <div id="player" hidden>
+        <div id="narration"><p id="subtitle" aria-live="off"></p></div>
+        <div id="progress"></div>
+        <nav id="transport">
+          <button id="chapters" aria-haspopup="dialog"></button>
+          <div class="controls">
+            <button id="prev" class="round"></button>
+            <button id="toggle" class="round"></button>
+            <button id="next" class="round"></button>
+          </div>
+          <span id="readout"></span>
+        </nav>
+      </div>
+      <div id="outro" hidden>
+        <button id="again" class="action"></button>
+        <button id="save" class="action"></button>
+      </div>
+    </div>
+    <div id="menu" role="dialog" aria-modal="true" aria-labelledby="indexTitle" hidden>
+      <h2 id="indexTitle"></h2>
+      <button id="close" class="round"></button>
+      <div id="choices"></div>
+    </div>
+    <div id="notice" role="status" hidden></div>
+  </div>
+</main>
+<script>
+'use strict';
+
+// The only input is this fictional, already masked example. Never open a corpus,
+// a generated letter or a provider here. The real dossier has no hourly totals.
+const $ = id => document.getElementById(id);
+const W = 450, H = 800, TAU = Math.PI * 2;
+const sum = xs => xs.reduce((a, b) => a + b, 0);
+const pad = n => String(n).padStart(2, '0');
+const peak = xs => xs.indexOf(Math.max(...xs));
+const clamp = x => Math.max(0, Math.min(1, x));
+const smooth = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
+const ease = x => 1 - (1 - clamp(x)) ** 3;
+function random(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+const example = {
+  year: 2026, name: 'Mira', characters: 960000, perBook: 80000,
+  clients: [
+    { name: 'Claude Code', count: 5616 }, { name: 'Codex', count: 3120 },
+    { name: 'Gemini CLI', count: 2496 }, { name: 'Cursor', count: 1248 }
+  ],
+  monthly: [612, 693, 824, 902, 831, 994, 1260, 969, 1193, 1980, 1330, 892],
+  hourly: [980, 645, 307, 126, 74, 52, 90, 120, 201, 316, 499, 573,
+           440, 479, 507, 536, 488, 467, 501, 598, 726, 882, 1235, 1638],
+  // Number of questions mentioning each term in Jan–Jun and Jul–Dec.
+  mentions: [[92, 368], [275, 130], [176, 172], [51, 226], [93, 109], [27, 138], [61, 76]],
+  // Gaps are actual empty days. Day order and month boundaries are preserved.
+  daily: Array.from({length: 365}, (_, i) => {
+    const d = i + 1;
+    if (d === 1 || d === 365 || d === 276 || d === 305) return false;
+    return d > 276 && d < 305 || (d % 7 !== 0 && d % 7 !== 1 && d % 29 !== 0);
+  })
+};
+
+function analyze(input) {
+  const { monthly, hourly, daily } = input;
+  const total = sum(monthly), active = daily.filter(Boolean).length;
+  let run = 0, longest = 0, end = 0;
+  daily.forEach((on, i) => {
+    run = on ? run + 1 : 0;
+    if (run > longest) { longest = run; end = i; }
+  });
+  const night = hour => hour >= 22 || hour < 2;
+  const topics = input.mentions.map(([early, late], id) => ({id, early, late, count: early + late}));
+  const top = topics.slice().sort((a, b) => b.count - a.count)[0];
+  const month = peak(monthly);
+  const clients = input.clients.map(c => ({...c, share: c.count / total})).sort((a,b) => b.count - a.count);
+  return {
+    total, active, longest, begin: end - longest + 1, end, clients, topics, top,
+    first: daily.indexOf(true), last: daily.lastIndexOf(true),
+    perDay: Math.round(total / active), month, high: monthly[month],
+    lift: Math.round((monthly[month] * monthly.length / total - 1) * 100),
+    hour: peak(hourly), night, nightShare: Math.round(100 * sum(hourly.filter((_,i) => night(i))) / total),
+    books: input.characters / input.perBook
+  };
+}
+const stats = analyze(example);
+const languages = ['en', 'zh-CN', 'zh-TW'];
+const preference = 'neon.recap-demo.language';
+let lang = 'en';
+try {
+  const saved = localStorage.getItem(preference);
+  if (languages.includes(saved)) lang = saved;
+} catch { /* File previews can have storage disabled. */ }
+
+// All triples use the same order as languages. Translated prose belongs to the
+// demo fixture, separate from the controls and the calculations.
+const excerpts = {
+  maskedQuestions: {
+    first: ['How do I put [place] on a map?', '怎么把［地点］标在地图上？', '怎麼把［地點］標在地圖上？'],
+    last: ['Could someone find [place] by sound alone?', '只靠声音，也能找到［地点］吗？', '只靠聲音，也能找到［地點］嗎？']
+  },
+  // Slots for reviewed extracts from the finished letter, in reading order.
+  letter: {
+    theme: ['Access', '抵达', '抵達'],
+    sentence: [
+      'You spent a year learning how many ways there are to give directions.',
+      '这一年，你一直在学，同一条路还能怎样指给别人。',
+      '這一年，你一直在學，同一條路還能怎樣指給別人。'
+    ],
+    quotes: [
+      ['In January, a pin was enough to mark a place.',
+       '一月，一枚图钉就能标出一个地方。', '一月，一枚圖釘就能標出一個地方。'],
+      ['By December, you wanted the river to sound different from the road.',
+       '到了十二月，你希望河流和街道听起来也不一样。',
+       '到了十二月，你希望河流和街道聽起來也不一樣。']
+    ],
+    title: ['The Wayfinder', '引路人', '引路人'],
+    wish: ['Next year, may you get a little lost, too.', '新的一年，愿你也有空迷一会儿路。', '新的一年，願你也有空迷一會兒路。']
+  },
+  // Mirrors MonthMemoryCard and ProjectMemoryCard in src/letter-prompt.ts.
+  // These are editorial selections, never guesses made from a count alone.
+  dossier: {
+    monthCards: [{
+      month: '2026-10',
+      narrativeSummary: [
+        'That was the month you tested spoken directions at every turn.',
+        '那个月，你把每一个转弯的语音提示都试了一遍。',
+        '那個月，你把每一個轉彎的語音提示都試了一遍。'
+      ]
+    }],
+    projectCards: [{
+      personalityAndObsession: [
+        'You have a knack for noticing who a design leaves out.',
+        '你总能留意到，设计把谁落在了门外。', '你總能留意到，設計把誰落在了門外。'
+      ],
+      evolution: [
+        'You turned a map into a route someone could hear.',
+        '你把一张地图，变成了一条听得见的路。', '你把一張地圖，變成了一條聽得見的路。'
+      ]
+    }]
+  }
+};
+
+const copy = {
+  app: ['Your year in AI', '你的 AI 年度回顾', '你的 AI 年度回顧'],
+  sample: ['DEMO','演示','示範'],
+  language: ['Language','语言','語言'],
+  short: ['EN','简中','繁中'],
+  start: ['Play my recap','播放年度回顾','播放年度回顧'],
+  duration: ['{count} chapters   ·   {time}   ·   Fictional data', '{count} 幕  ·  {time}  ·  虚拟数据与信件', '{count} 幕  ·  {time}  ·  虛構資料與信件'],
+  mute: ['Mute narration','关闭旁白','關閉旁白'],
+  speak: ['Enable narration','开启旁白','開啟旁白'],
+  unavailable: ['No local voice for this language. Captions are on.', '未找到该语言的本地语音，已保留字幕。','找不到此語言的本機語音，已保留字幕。'],
+  play: ['Play','播放','播放'],
+  pause: ['Pause','暂停','暫停'],
+  next: ['Next chapter','下一幕','下一幕'],
+  prev: ['Previous chapter','上一幕','上一幕'],
+  menu: ['Chapters','分幕目录','分幕目錄'],
+  close: ['Close','关闭','關閉'],
+  replay: ['Replay','重播','重播'],
+  finish: ['Show poster','查看海报','查看海報'],
+  save: ['Save poster','保存海报','儲存海報'],
+  failed: ['Could not save this poster.','海报保存失败。','海報儲存失敗。'],
+  hello: ['Hi, {name}.','嗨，{name}。','嗨，{name}。'],
+  ask: ['How was your year?', '这一年，你过得怎么样？','這一年，你過得怎麼樣？'],
+  intro: ['Let’s rewind to your first question.', '我们从年初的第一个问题说起。', '我們從年初的第一個問題說起。'],
+  total: ['A year of questions','这一年的提问','這一年的提問'],
+  questions: ['questions you asked','次提问','次提問'],
+  clients: ['AI clients','个 AI 客户端','個 AI 用戶端'],
+  average: ['per active day','次 / 活跃日','次 / 活躍日'],
+  scaleA: ['You asked {total} questions this year.', '这一年，你一共问了 {total} 个问题。','這一年，你一共問了 {total} 個問題。'],
+  scaleB: ['That’s about {perDay} on each day you showed up.', '算下来，每个活跃日平均问了约 {perDay} 次。','算下來，每個活躍日平均問了約 {perDay} 次。'],
+  tools: ['Where you asked','提问分布','提問分布'],
+  leading: ['Your most-used AI','最常用的 AI','最常用的 AI'],
+  sourceA: ['{lead} took the lead with {share} of your questions.', '你最常打开的是 {lead}，占全年提问的 {share}。','你最常開啟的是 {lead}，佔全年提問的 {share}。'],
+  sourceB: ['Together, {lead} and {second} handled {pair} of them.', '{lead} 和 {second} 合计占了 {pair}。','{lead} 和 {second} 合計佔了 {pair}。'],
+  peak: ['Your busiest month','最忙的月份','最忙的月份'],
+  over: ['above your monthly average','高于月均提问量','高於月均提問量'],
+  peakA: ['{month} peaked at {high} questions, {lift} above average.', '{month}最忙，你提问 {high} 次，比月均高出 {lift}。','{month}最忙，你提問 {high} 次，比月均高出 {lift}。'],
+  calendar: ['Days you came back','回来的日子','回來的日子'],
+  active: ['active days','天活跃','天活躍'],
+  longest: ['days in a row','天连续提问','天連續提問'],
+  streak: ['Longest streak','最长连续记录','最長連續紀錄'],
+  calendarA: ['You came back on {active} days. The white dots trace your longest run.', '全年有 {active} 天留下提问。白点连起了最长的一段。','全年有 {active} 天留下提問。白點連起了最長的一段。'],
+  calendarB: ['You came back {longest} days straight, from {from} to {to}.', '从 {from} 到 {to}，连续 {longest} 天，一天都没落下。','從 {from} 到 {to}，連續 {longest} 天，一天都沒落下。'],
+  clock: ['The night shift','夜猫子的时钟','夜貓子的時鐘'],
+  clockLabel: ['start of your busiest hour','提问最密集的时段开始','提問最密集的時段開始'],
+  clockWindow: ['of questions between 22:00 and 02:00','的提问集中在 22:00 至次日 02:00','的提問集中在 22:00 至次日 02:00'],
+  nightA: ['A night owl’s rhythm. Your busiest hour began at {hour}.', '你的提问带着夜猫子的节奏，最忙的一小时从 {hour} 开始。','你的提問帶著夜貓子的節奏，最忙的一小時從 {hour} 開始。'],
+  nightB: ['Four late hours held {night} of your questions. That’s {ratio} times the usual hourly pace.', '深夜这四小时占了 {night}，提问频率是全天平均的 {ratio} 倍。','深夜這四小時佔了 {night}，提問頻率是全天平均的 {ratio} 倍。'],
+  books: ['In print','如果印成书','如果印成書'],
+  chars: ['characters typed','字输入','字輸入'],
+  volumes: ['{books} books','约 {books} 本书','約 {books} 本書'],
+  basis: ['at {size} characters per book','按每本 {size} 字折算','按每本 {size} 字換算'],
+  bookA: ['Your questions alone ran to {chars} characters.', '光是你的问题，就写了 {chars} 字。','光是你的問題，就寫了 {chars} 字。'],
+  bookB: ['At {size} characters each, that would fill {books} books.', '如果一本书有 {size} 字，这些提问就能装满 {books} 本。','如果一本書有 {size} 字，這些提問就能裝滿 {books} 本。'],
+  topics: ['Your keywords','关键词星云','關鍵詞星雲'],
+  ideas: ['What drew you in','你的关注点','你的關注點'],
+  topic0: ['Access','无障碍','無障礙'],
+  topic1: ['Maps','地图','地圖'],
+  topic2: ['Sound','声音','聲音'],
+  topic3: ['Testing','测试','測試'],
+  topic4: ['Routes','路线','路線'],
+  topic5: ['Contrast','对比度','對比度'],
+  topic6: ['Type','字体','字型'],
+  halves: ['{term} mentions   ·   first half to second half','“{term}”提及次数  ·  上半年至下半年','「{term}」提及次數  ·  上半年至下半年'],
+  topicA: ['You mentioned {term} in {mentions} questions, more than any other theme.', '你在 {mentions} 个问题里提到「{term}」，它是全年最常出现的主题。','你在 {mentions} 個問題裡提到「{term}」，它是全年最常出現的主題。'],
+  topicB: ['Mentions grew {growth} times over. You were asking who could use the map.', '下半年的提及次数是上半年的 {growth} 倍。你开始关心谁能用这张地图。','下半年的提及次數是上半年的 {growth} 倍。你開始關心誰能用這張地圖。'],
+  pair: ['First and last','首尾两问','首尾兩問'],
+  first: ['First question','年初第一问','年初第一問'],
+  last: ['Last question','年末最后一问','年末最後一問'],
+  masked: ['Place names masked','地点已脱敏','地點已去識別化'],
+  firstA: ['At first you asked, “{question}”','年初你问，「{question}」','年初你問，「{question}」'],
+  lastA: ['By December, “{question}”','到了年末，你问的是「{question}」','到了年末，你問的是「{question}」'],
+  theme: ['Word of the year','年度关键词','年度關鍵詞'],
+  letter: ['From your annual letter','摘自你的年度回顾信','摘自你的年度回顧信'],
+  themeA: ['Your letter chose a word for the year. {theme}.','回顾信里，有一个词属于你的这一年。{theme}。','回顧信裡，有一個詞屬於你的這一年。{theme}。'],
+  portrait: ['Your portrait','人物画像','人物畫像'],
+  lines: ['Two lines to keep','信中两句话','信中兩句話'],
+  award: ['Your title','年度称号','年度稱號'],
+  dedication: ['For {name}   /   {year}','写给 {name}   /   {year}','寫給 {name}   /   {year}'],
+  wish: ['For {year}','致 {year} 年','致 {year} 年'],
+  awardA: ['{name}, you earned the title “{title}”.','{name}，你今年的称号是「{title}」。','{name}，你今年的稱號是「{title}」。']
+};
+const choose = variants => variants[languages.indexOf(lang)];
+function t(key, values = {}) {
+  return choose(copy[key]).replace(/\{(\w+)\}/g, (_, name) => values[name]);
+}
+const number = n => n.toLocaleString(lang);
+const percent = n => Math.round(n * 100) + '%';
+const dateText = (day, month = 'short') => new Date(Date.UTC(example.year, 0, day + 1))
+  .toLocaleDateString(lang, { timeZone: 'UTC', month, day: 'numeric' });
+const timestamp = seconds => pad(Math.floor(seconds / 60)) + ':' + pad(Math.floor(seconds % 60));
+const chapters = ['app','total','tools','peak','calendar','clock','books','topics','pair','theme','lines','award'];
+const seconds = [7, 9, 11, 11, 11, 12, 10, 12, 11, 11, 13, 15];
+const last = chapters.length - 1;
+
+function story() {
+  const a = stats, [lead, second] = a.clients, {year, name, hourly} = example;
+  const month = new Date(Date.UTC(year, a.month, 1)).toLocaleDateString(lang, {month:'long', timeZone:'UTC'});
+  const hour = pad(a.hour) + ':00';
+  const {letter, dossier, maskedQuestions} = excerpts;
+  const project = dossier.projectCards[0];
+  const card = dossier.monthCards.find(c => c.month === year + '-' + pad(a.month + 1));
+  const first = choose(maskedQuestions.first), final = choose(maskedQuestions.last);
+  const theme = choose(letter.theme), sentence = choose(letter.sentence);
+  const quotes = letter.quotes.map(choose), title = choose(letter.title), wish = choose(letter.wish);
+  const portrait = choose(project.personalityAndObsession), comment = choose(project.evolution);
+  const term = t('topic' + a.top.id), size = number(example.perBook), chars = number(example.characters);
+  const ratio = (sum(hourly.filter((_, i) => a.night(i))) * 6 / a.total).toFixed(1);
+  const captions = [
+    [t('hello', {name}) + ' ' + t('ask'), t('intro')],
+    [t('scaleA', {total:number(a.total)}), t('scaleB', a)],
+    [t('sourceA', {lead:lead.name, share:percent(lead.share)}),
+     t('sourceB', {lead:lead.name, second:second.name, pair:percent(lead.share + second.share)})],
+    [t('peakA', {month, high:number(a.high), lift:a.lift+'%'}), choose(card.narrativeSummary)],
+    [t('calendarA', a), t('calendarB', {from:dateText(a.begin), to:dateText(a.end), longest:a.longest})],
+    [t('nightA', {hour}), t('nightB', {night:a.nightShare+'%', ratio})],
+    [t('bookA', {chars}), t('bookB', {size, books:a.books})],
+    [t('topicA', {term, mentions:a.top.count}), t('topicB', {growth:a.top.late / a.top.early})],
+    [t('firstA', {question:first}), t('lastA', {question:final})],
+    [t('themeA', {theme}), sentence],
+    [...quotes, portrait],
+    [t('awardA', {name,title}), comment, wish]
+  ];
+  return {month,hour,term,size,chars,first,final,theme,sentence,quotes,title,wish,portrait,comment,captions};
+}
+
+// All artwork uses a 450 × 800 camera. Cache noisy textures and intricate line
+// work once. Only the guide, parallax, and the current shot move between frames.
+function surface(width = W, height = H, scale = 2, canvas = document.createElement('canvas')) {
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const c = canvas.getContext('2d');
+  c.scale(scale, scale);
+  return c;
+}
+function fill(c, style, x = 0, y = 0, w = W, h = H) {
+  c.fillStyle = style;
+  c.fillRect(x, y, w, h);
+}
+function gradient(c, x1, y1, x2, y2, stops) {
+  const g = c.createLinearGradient(x1, y1, x2, y2);
+  stops.forEach(([i, value]) => g.addColorStop(i, value));
+  return g;
+}
+function glow(c, x, y, r, color, aspect = 1) {
+  c.save();
+  c.translate(x,y);
+  c.scale(1,aspect);
+  const g = c.createRadialGradient(0,0,0,0,0,r);
+  g.addColorStop(0,color);
+  g.addColorStop(1,'transparent');
+  fill(c,g,-r,-r,r*2,r*2);
+  c.restore();
+}
+function dot(c, x, y, r, color) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.arc(x,y,r,0,TAU);
+  c.fill();
+}
+function flare(c,x,y,r,alpha = 1) {
+  c.save();
+  c.globalAlpha *= alpha;
+  glow(c,x,y,r*1.5,'#2fdcff80');
+  glow(c,x,y,r*2,'#a9fcffbf',.055);
+  c.translate(x,y);
+  c.fillStyle = '#efffff';
+  c.beginPath();
+  for(let i=0; i<4; i++) {
+    c.moveTo(0,0);
+    c.lineTo(-r*.09,0);
+    c.quadraticCurveTo(0,-r*.1,0,-r);
+    c.quadraticCurveTo(0,-r*.1,r*.09,0);
+    c.rotate(Math.PI/2);
+  }
+  c.fill();
+  c.restore();
+}
+function stroke(c,color,width = 1) {
+  c.lineWidth = width;
+  c.strokeStyle = color;
+  c.stroke();
+}
+function segment(c,x,y,u,v,color,width) {
+  c.beginPath();
+  c.moveTo(x,y);
+  c.lineTo(u,v);
+  stroke(c,color,width);
+}
+function noiseField(seed) {
+  const next = random(seed);
+  const data = Float32Array.from({length:65536}, next);
+  const sample = (i,j) => data[(i & 255) + ((j & 255) << 8)];
+  return (x,y) => {
+    const i=Math.floor(x), j=Math.floor(y);
+    const dx=smooth(x-i), dy=smooth(y-j);
+    return (1-dy)*((1-dx)*sample(i,j)+dx*sample(i+1,j))
+         + dy*((1-dx)*sample(i,j+1)+dx*sample(i+1,j+1));
+  };
+}
+const noise = noiseField(412);
+function cloud(x,y) {
+  let value = 0;
+  for (let i=0, weight=.53; i<5; i++, weight*=.51) {
+    value += weight * noise(x,y);
+    [x,y] = [1.62*x + 1.23*y, -1.23*x + 1.62*y];
+  }
+  return value;
+}
+function stars(c, w, h, seed, count) {
+  const r = random(seed);
+  for(let i=0;i<count;i++) {
+    const x = r()*w, y = r()*h, z = r()**5;
+    if (z>.98 && r()>.65) flare(c,x,y,2+r()*3,.6);
+    else dot(c,x,y,.18+z*.78,'rgba(194,242,255,'+(.15+r()*.58)+')');
+  }
+}
+function makeSpace() {
+  const c = surface(510,876,2,$('space')), r = random(732);
+  const haze = surface(510,876,1);
+  const pixels = haze.createImageData(510,876);
+  for (let i=0; i<510*876; i++) {
+    const x = i%510, y = Math.floor(i/510);
+    const f = cloud(x/135,y/160);
+    const gas = Math.max(0, f-.24) ** 2 * Math.exp(-(((x*.68+y+f*242-656)/198)**2));
+    const grain = r()*2;
+    pixels.data.set([2+grain+gas*9,6+grain+gas*60,13+grain+gas*79,255],i*4);
+  }
+  haze.putImageData(pixels,0,0);
+  c.drawImage(haze.canvas,0,0);
+  stars(c,510,876,358,830);
+  fill(c,gradient(c,0,0,0,876,[[0,'#02060cca'],[.27,'#02060c22'],[.58,'#02060c22'],[.91,'#02060ce8']]),0,0,510,876);
+}
+function backdrop(width,height) {
+  const c = surface(width,height,1,$('sky'));
+  fill(c,'#020509',0,0,width,height);
+  const x=width*.5, y=height*.45;
+  glow(c,x,y,Math.max(width*.51,height*.46),'#0f455584',.72);
+  stars(c,width,height,535,Math.min(2000,Math.floor(width*height/1400)));
+  c.globalAlpha=.26;
+  c.translate(x,y);
+  c.scale(height/H,height/H);
+  ribbon(c,0,width*H/height*.6,94,39);
+}
+// A sheet of fine strands in perspective. Two edge profiles fold over one another.
+function ribbon(c, y, span, amplitude, seed) {
+  const r=random(seed);
+  c.save();
+  c.translate(0,y);
+  c.globalCompositeOperation='lighter';
+  for (let i=0;i<124;i++) {
+    const v=i/123;
+    const phase=v*1.54;
+    const height = x => amplitude * (
+      Math.sin(x*4.2+phase+.55)*(.74-.36*v) + .32*Math.sin(x*7-phase+2)
+      + .78*(v-.5)*Math.cos(x*3.3+phase) - .35*x);
+    const z = .028 + .16 * (Math.cos(8*v)**12);
+    c.beginPath();
+    for (let k=0;k<=150;k++) {
+      const x=k/75-1;
+      c.lineTo(x*span, height(x));
+    }
+    stroke(c,'rgba(36,192,237,'+z+')',.37+r()*.46);
+    for(let k=0;k<12;k++) {
+      const x=r()*2-1;
+      dot(c,x*span,height(x)+(r()-.5)*r()*65,.18+r()**4*.95,'rgba(96,229,255,'+r()*.72+')');
+    }
+  }
+  c.restore();
+}
+
+// A spherical density field with a bright grazing angle, folded filaments,
+// soft self-shadowing and sparse specular points. No images or WebGL required.
+function makeOrb() {
+  const side=544, c=surface(side,side,1);
+  const pixels=c.createImageData(side,side), next=random(52);
+  for (let i=0; i<side*side; i++) {
+    const x=(i%side+.5)*2/side-1, y=(Math.floor(i/side)+.5)*2/side-1;
+    const d=Math.hypot(x,y);
+    if (d>1) continue;
+    const z=Math.sqrt(1-d*d);
+    const u=x+.42*z, v=y-.24*z;
+    const n=cloud(2.2*u+4,2.2*v+2);
+    const q=cloud(3.2*u+n*3,4*v+n*2);
+    const m=cloud(5*u+q*2.8,4*v+n*2.5);
+    const ridge = Math.exp(-Math.abs(m-.5)*18);
+    const band = Math.exp(-(((y+.29*x-.16*Math.sin(x*4)+.66*(q-.5))/.32)**2));
+    const rim = (1-z)**3;
+    const edge = Math.exp(-((1-d)*155));
+    const light = Math.max(0, .48-.62*y-.32*x);
+    const wisp = (ridge*.46+q*q+.22*n)*(.28+1.4*band+.78*light*rim);
+    const sparkle = next()>.994 ? 1.3*next() : 0;
+    const lum = wisp*.87 + .84*rim + edge + sparkle + next()*.033;
+    const shine = Math.max(0,lum-.59)**1.65;
+    pixels.data.set([
+      1+lum*13+shine*225, 12+lum*169+shine*94, 24+lum*213+shine*65, 255
+    ],i*4);
+  }
+  c.putImageData(pixels,0,0);
+  c.translate(side/2,side/2);
+  c.scale(side/2,side/2);
+  c.beginPath();
+  c.arc(0,0,1,0,TAU);
+  c.clip();
+  c.globalCompositeOperation='lighter';
+  for (let i=0;i<108;i++) {
+    const t=i/107, v=2*t-1;
+    c.beginPath();
+    for(let k=0;k<=185;k++) {
+      const x=k/92.5-1, z=Math.sqrt(Math.max(0,1-x*x));
+      const y=-x*.28 + z*(v*.46+.21*Math.sin(x*4+v*2)+.08*Math.sin(8*x-v*3));
+      c.lineTo(x,y);
+      if (next()<.029) dotOnSurface(x,y);
+    }
+    stroke(c,'rgba(120,243,255,'+(.055+.28*(Math.cos(t*11)**16))+')',.0026);
+  }
+  function dotOnSurface(x,y) {
+    c.fillStyle='rgba(208,255,255,'+next()*.78+')';
+    c.fillRect(x,y,.0045,.0045);
+  }
+  return c.canvas;
+}
+const orbTexture=makeOrb();
+
+// Advect the filaments inside a fixed silhouette. The two currents travel
+// in opposite directions and fade to zero at the rim. Reuse both buffers.
+function makeCurrent(side) {
+  const c=surface(side,side,1), mid=(side-1)/2;
+  c.save();
+  c.translate(side/2,side/2);
+  c.rotate(-.16);
+  c.drawImage(orbTexture,-side/2,-side/2,side,side);
+  c.restore();
+  const image=c.getImageData(0,0,side,side), src=image.data.slice();
+  const dx=new Float32Array(side), dy=new Float32Array(side);
+  const square=Float32Array.from(dx,(_,i)=>((i-mid)/mid)**2);
+  return (time,light)=>{
+    for(let i=0;i<side;i++) {
+      const p=(i-mid)/mid;
+      dx[i]=mid*(.13*Math.sin(p*3.8+time*.72)+.06*Math.cos(p*6.1-time*.49));
+      dy[i]=mid*(.16*Math.sin(p*3.3-time*.86)+.08*Math.sin(p*5.7+time*.53));
+    }
+    // Bilinear sampling keeps the fine threads smooth at subpixel speeds.
+    const out=image.data, stride=side*4;
+    for(let y=1;y<side-1;y++) {
+      const span=1-square[y];
+      for(let x=1;x<side-1;x++) {
+        const depth=span-square[x];
+        if(depth<=0) continue;
+        const u=x+depth*dx[y], v=y+depth*dy[x];
+        const left=Math.floor(u), top=Math.floor(v), a=u-left, b=v-top;
+        let k=(top*side+left)*4, dest=(y*side+x)*4;
+        for(let j=0;j<3;j++,k++) {
+          const upper=src[k]+a*(src[k+4]-src[k]);
+          const lower=src[k+stride]+a*(src[k+stride+4]-src[k+stride]);
+          out[dest+j]=(upper+b*(lower-upper))*light;
+        }
+      }
+    }
+    c.putImageData(image,0,0);
+    return c.canvas;
+  };
+}
+const current=makeCurrent(336), smallCurrent=makeCurrent(96);
+
+// Seed once. Draw groups of similar brightness as a single path.
+function makeDust() {
+  const r=random(27);
+  return Array.from({length:4},()=>Array.from({length:76},()=>{
+    const a=r()*TAU, d=101+r()**2*55;
+    return {x:d*Math.cos(a),y:d*Math.sin(a),size:.18+r()*.87};
+  }));
+}
+const dust=makeDust();
+
+// Let the compositor scale and fade the cached halo behind the guide.
+function makeHalo() {
+  const c=surface(440,440,1,$('aura')), spread=220;
+  c.translate(spread,spread);
+  const halo=c.createRadialGradient(0,0,0,0,0,spread);
+  halo.addColorStop(0,'#1cddff');
+  halo.addColorStop(.43,'#27e9ffbb');
+  halo.addColorStop(.51,'#11c6ff60');
+  halo.addColorStop(.68,'#069edd26');
+  halo.addColorStop(1,'#007abc00');
+  fill(c,halo,-spread,-spread,2*spread,2*spread);
+  return c.canvas;
+}
+const orbHalo=makeHalo();
+
+function orb(c, x, y, radius, time, voice=0, travel=0) {
+  const breath=Math.sin(TAU*time/4);
+  const size=radius*(1+.03*breath+voice*(.055+.016*breath));
+  const detail=smooth((radius-20)/32);
+  c.save();
+  c.translate(x,y);
+  c.scale(size/100,size/100);
+  const spread=220+12*breath+15*voice;
+  const opacity=.64+.22*breath+.14*voice;
+  if(c===foreground) {
+    const scale=size*spread/(100*220);
+    orbHalo.style.transform='translate3d('+(x-220)+'px,'+(y-220)+'px,0) scale('+scale+')';
+    orbHalo.style.opacity=opacity;
+  } else {
+    // The exported poster has no DOM layers.
+    c.globalAlpha=opacity;
+    c.drawImage(orbHalo,-spread,-spread,2*spread,2*spread);
+  }
+
+  const flow=radius<=24?smallCurrent:current;
+  const light=.98+.10*breath+.11*voice;
+  c.save();
+  c.globalAlpha=1;
+  c.drawImage(flow(time,light),-100,-100,200,200);
+  c.globalCompositeOperation='lighter';
+  c.globalAlpha=.58+.21*breath+.2*voice;
+  glow(c,39*Math.sin(time*.57),-22+21*Math.cos(time*.81),67,'#64dfff5c');
+  glow(c,-42*Math.cos(time*.48),24+19*Math.sin(time*.66),62,'#536dff60');
+  c.restore();
+
+  // Stagger the outgoing rings. Fade both ends so recycling is invisible.
+  for(let i=0;i<3;i++) {
+    const u=(travel+i/3)%1;
+    c.globalAlpha=(.23+.08*breath+.31*voice)*Math.sin(Math.PI*u)**2;
+    c.beginPath();
+    c.arc(0,0,100+u*26,0,TAU);
+    stroke(c,'#9ffaff',Math.max(.8,62/radius));
+  }
+  if(detail>0) {
+    const reach=1.01+.02*breath+.025*voice;
+    c.fillStyle='#99f7ff';
+    for(let i=0;i<dust.length;i++) {
+      c.globalAlpha=detail*(.67+.21*breath+.12*voice)*(.12+i*.24);
+      c.beginPath();
+      for(const speck of dust[i]) {
+        const x=speck.x*reach, y=speck.y*reach;
+        c.moveTo(x+speck.size,y);
+        c.arc(x,y,speck.size,0,TAU);
+      }
+      c.fill();
+    }
+    const height=3.6+breath+3*voice;
+    c.globalAlpha=detail*(.35+.09*breath+.2*voice);
+    c.beginPath();
+    for(let i=0;i<4;i++) {
+      for(let k=0;k<=112;k++) {
+        const a=k/112*TAU;
+        const d=101+height*Math.sin(a*3+time*.84+i*.62)*Math.sin(a*2-time*.6);
+        if(k===0) c.moveTo(d,0);
+        else c.lineTo(Math.cos(a)*d,Math.sin(a)*d);
+      }
+    }
+    stroke(c,'#94faff',.62);
+    c.globalAlpha=detail*(.76+.14*breath+.1*voice);
+    flare(c,-47,-88,10+2*breath+3*voice);
+    flare(c,72,69,6+breath+2*voice);
+  }
+  c.restore();
+}
+
+function drawOpening(c) {
+  glow(c,225,286,288,'#087f9d63',.87);
+  glow(c,225,325,224,'#00749342',.35);
+  c.save();
+  c.translate(225,0);
+  ribbon(c,315,243,58,33);
+  c.restore();
+  flare(c,47,232,5,.7);
+  flare(c,360,375,7,.83);
+  flare(c,401,198,3,.86);
+}
+
+function drawTotal(c) {
+  const r=random(24);
+  glow(c,230,427,260,'#09bac752',.4);
+  c.save();
+  c.translate(225,400);
+  c.rotate(-.13);
+  c.globalCompositeOperation='lighter';
+  for(let k=0; k<stats.total; k++) {
+    const x=r()*510-255, v=r()**1.6;
+    const y=60*Math.sin(x/79+v*1.8)-v*74+(r()-.5)*(v**2*130+6);
+    const size=.23+r()**3*(1.25-v*.7);
+    dot(c,x,y,size,'rgba(85,226,255,'+(.12+r()*.72)+')');
+    if (k%810===0) flare(c,x,y,2+r()*4,.8);
+  }
+  c.restore();
+  segment(c,225,520,225,586,'#a5efff44',1);
+}
+
+// Sector width is the share of all questions. The fibers have independent
+// lengths, folds and tips, with no enclosing circles or shared inner edge.
+function drawFibers(c) {
+  const r=random(117);
+  const tones=[[120,244,255],[49,200,229],[34,157,196],[79,178,204]];
+  const max=244;
+  c.save();
+  c.translate(225,319);
+  glow(c,0,0,244,'#074d61ae');
+  c.globalCompositeOperation='lighter';
+  let start=-.34*TAU;
+  stats.clients.forEach(({share},group) => {
+    const sweep=TAU*share;
+    const color=tones[group].join(',');
+    const tracks=Math.round(3100*share);
+    for(let i=0; i<tracks; i++) {
+      const t=i/tracks;
+      const a=start+t*sweep, k=Math.sin(t*Math.PI);
+      const wave=15*Math.sin(6*a)+8*Math.cos(12*a+3)+6*Math.sin(25*a);
+      const length=(group===0 ? 211 : 201-group*10) + wave + (r()-.55)*43;
+      const radius=Math.min(max,length*(.68+.32*(k**.14)));
+      const base=48+r()*49;
+      const fold=.32*k+.07*Math.sin(a*18)*k;
+      const bright=r()**3;
+      const alpha=(.058+bright*.53)*(.6+.4*Math.cos(a*26)**2);
+      const theta=a+fold*.65;
+      const x=radius*Math.cos(theta), y=radius*Math.sin(theta);
+      c.beginPath();
+      c.moveTo(base*Math.cos(a),base*Math.sin(a));
+      c.quadraticCurveTo(Math.cos(a)*radius*.72,Math.sin(a)*radius*.72,x,y);
+      stroke(c,'rgba('+color+','+alpha+')',.32+r()*.56);
+      if (r()<.53) dot(c,x,y,.33+r()**4*1.08,'rgba('+color+','+(.24+r()*.72)+')');
+      if (bright>.985) flare(c,x,y,r()*5,.65);
+    }
+    start+=sweep;
+  });
+  c.globalCompositeOperation='source-over';
+  glow(c,0,0,119,'#020810');
+  glow(c,0,0,98,'#020810');
+  c.restore();
+  fill(c,gradient(c,0,478,0,537,[[0,'#03081000'],[1,'#030810']]),0,478,W,59);
+  fill(c,gradient(c,0,537,0,606,[[0,'#030810'],[1,'#03081000']]),0,537,W,69);
+  for(let i=1;i<4;i++) dot(c,225+(i-2)*135,522,3,'rgb('+tones[i].join(',')+')');
+}
+
+const monthX = i => 32+i*(386/11);
+function drawMountains(c) {
+  const {monthly}=example;
+  const ys=monthly.map(n=>509-n/stats.high*213);
+  const n=monthly.length;
+  // Hermite segments with zero slope at each extremum keep the twelve
+  // monthly samples on the visible crest, even at a sharp drop.
+  function ridge(x) {
+    const u=(x-monthX(0))/(monthX(1)-monthX(0));
+    const i=Math.max(0,Math.min(n-2,Math.floor(u)));
+    const t=smooth(u-i);
+    return ys[i]*(1-t)+ys[i+1]*t;
+  }
+  const px=monthX(stats.month), py=ys[stats.month];
+  glow(c,px,py+62,190,'#067a9952');
+  for(let i=0;i<n;i++) segment(c,monthX(i),ys[i],monthX(i),523,'#bffaff18',.7);
+  for(let j=0;j<=62;j++) {
+    const f=j/62;
+    c.beginPath();
+    for(let x=-6;x<=456;x+=2) {
+      const mound=ridge(x-f*45);
+      const detail=(noise(x/28,2+f*4)-.5)*22+(noise(x/6,2+f*7)-.5)*10;
+      c.lineTo(x,mound*(1-f)+f*525+Math.sin(Math.PI*f)*(detail+22*Math.sin(x/41+f*7)));
+    }
+    stroke(c,j===0?'#acfcff':'rgba(58,221,252,'+(.56*(1-f)+.07)+')',j===0?1.8:.78);
+    c.lineTo(W+6,540);
+    c.lineTo(-6,540);
+    c.fillStyle=gradient(c,0,288,0,534,[[0,'#1fcaeb42'],[.65,'#07445b2a'],[1,'#020b110e']]);
+    c.fill();
+  }
+  const fade=gradient(c,0,470,0,524,[[0,'#03081000'],[1,'#030810']]);
+  fill(c,fade,0,470,W,59);
+  monthly.forEach((_,i) => {
+    dot(c,monthX(i),ys[i],2.6,'#ccfdff');
+    dot(c,monthX(i),522,1.1,'#d5f9ff88');
+  });
+  segment(c,px,py-30,px,py,'#89edff',1);
+  flare(c,px,py,13);
+  c.setLineDash([2,4]);
+  segment(c,px,py+9,px,521,'#e1fbff9e');
+  c.setLineDash([]);
+}
+
+function drawCalendar(c) {
+  let start=0;
+  segment(c,225,133,225,200,'#a5efff44',1);
+  for(let month=0;month<12;month++) {
+    const date=new Date(Date.UTC(example.year,month,1));
+    const offset=(date.getUTCDay()+6)%7;
+    const length=new Date(Date.UTC(example.year,month+1,0)).getUTCDate();
+    const x=45+(month%4)*100, y=256+Math.floor(month/4)*100;
+    for(let i=0;i<length;i++) {
+      const pos=offset+i, col=pos%7, row=Math.floor(pos/7);
+      const px=x+col*10, py=y+row*9.6;
+      const selected=start+i>=stats.begin && start+i<=stats.end;
+      if (selected) glow(c,px,py,9,'#5cedff94');
+      dot(c,px,py,selected?3.45:2.75,selected?'white':example.daily[start+i]?'#4ccfe6':'#1a303f');
+    }
+    start+=length;
+  }
+  dot(c,44,557,3.6,'#f4ffff');
+  glow(c,44,557,12,'#b2faff82');
+}
+
+function drawHours(c) {
+  const r=random(993);
+  glow(c,351,160,93,'#18c2d34d');
+  c.save();
+  c.beginPath();
+  c.arc(351,160,45,0,TAU);
+  c.clip();
+  fill(c,gradient(c,303,186,388,163,[[0,'#d4ffff'],[.32,'#59d5e6'],[1,'#094661']]));
+  for(let i=0;i<1200;i++) dot(c,303+95*r(),112+95*r(),r()*1.25,'#01445820');
+  dot(c,372,146,50,'#041019');
+  c.restore();
+  flare(c,382,113,5);
+  glow(c,212,422,201,'#02739259',.69);
+  const x=i=>35+i*(380/23);
+  const baseline=443;
+  for(let i=0;i<24;i++) {
+    const hour=(i+12)%24, late=stats.night(hour);
+    const y=baseline-183*example.hourly[hour]/example.hourly[stats.hour];
+    const bar=gradient(c,0,y,0,baseline,[[0,late?'#acffff':'#4387a1'],[1,late?'#0785a3':'#0b3149']]);
+    fill(c,bar,x(i)-4.5,y,9,baseline-y);
+    fill(c,late?'#f1ffff':'#86cfde',x(i)-4.5,y,9,2);
+    if(late) glow(c,x(i),y,19,'#3be4ff66');
+    if(hour===stats.hour) flare(c,x(i),y,10);
+  }
+  segment(c,x(10)-6,455,x(13)+6,455,'#94f5ff',1.5);
+  segment(c,30,baseline+1,420,baseline+1,'#57869966',.8);
+}
+
+// Layered sheets following a curved spine, with a dust trail lifted off the book.
+function drawBook(c) {
+  const r=random(41);
+  glow(c,225,422,214,'#039dbe57',.43);
+  glow(c,225,370,132,'#22deff38');
+  for(let side of [-1,1]) {
+    c.save();
+    c.translate(225,467);
+    c.scale(side,1);
+    for(let j=0;j<44;j++) {
+      const t=j/43;
+      const end=175-33*t**2, high=-40-72*t;
+      c.beginPath();
+      c.moveTo(0,0);
+      c.bezierCurveTo(56,-45-65*t,126-20*t,-22-79*t,end,high);
+      c.lineTo(end-48,high-51);
+      c.bezierCurveTo(102-32*t,high-45,34,high-60,0,-48);
+      c.closePath();
+      c.fillStyle=gradient(c,0,0,end,high,[[0,'#58f6ff'],[.21,'#0d7792'],[.6,'#073248'],[1,'#14566a']]);
+      c.fill();
+      stroke(c,j===43?'#d5ffff':(j%5===0?'#94f6ffbd':'#52ddf76f'),j===0?2:.65);
+    }
+    for(let j=0;j<18;j++) {
+      c.beginPath();
+      c.moveTo(3,-4);
+      c.bezierCurveTo(19,-119,91-j*3,-113,129-j*4,-157-j*2);
+      stroke(c,'#68e4ff4f',.6);
+    }
+    c.restore();
+  }
+  for(let j=0;j<410;j++) {
+    const f=r();
+    const x=225+(r()-.5)*(80+140*f), y=406-f*137;
+    dot(c,x,y,r()**3*1.6+.22,'rgba(167,249,255,'+r()*.91+')');
+    if (j%89===0) flare(c,x,y,r()*6+3);
+  }
+  flare(c,225,462,13);
+  glow(c,225,464,132,'#87edff8b',.04);
+}
+
+const topicCenters=[[225,324],[99,252],[331,398],[313,226],[117,401],[228,456],[186,203]];
+function drawGalaxy(c) {
+  const r=random(117);
+  c.save();
+  c.translate(225,332);
+  c.rotate(-.32);
+  glow(c,0,0,272,'#0f9aba70',.52);
+  c.globalCompositeOperation='lighter';
+  for(let i=0;i<8200;i++) {
+    const d=r()**.78, a=d*4.9+(i%3)*TAU/3+r()**2*2.2;
+    const x=d*240*Math.cos(a), y=d*104*Math.sin(a)+(r()-.5)*r()**2*92;
+    dot(c,x,y,.15+r()**6*1.04,'rgba(70,214,241,'+r()*.69+')');
+  }
+  c.restore();
+  for(const [id,[x,y]] of topicCenters.entries()) {
+    const [u,v]=topicCenters[[1,6,5,0,1,4,3][id]];
+    segment(c,x,y+19,u,v+19,'#a8f7ff40',.8);
+    glow(c,x,y,67,'#020912e3',.49);
+    flare(c,x,y+21,id===0?9:6);
+  }
+}
+
+function drawRoute(c) {
+  const r=random(66);
+  c.save();
+  c.beginPath();
+  c.rect(0,254,W,141);
+  c.clip();
+  // A contour map bounded by the dates of the two masked questions.
+  for(let i=0;i<112;i++) {
+    c.beginPath();
+    for(let x=0;x<=W;x+=3) {
+      const y=192+i*2.35;
+      c.lineTo(x,y+Math.sin(x/62+y/31)*22+36*noise(x/75,y/64)+7*noise(x/31,y/28));
+    }
+    stroke(c,i%5===0?'#38c8e074':'#3ec2e331',.72);
+  }
+  fill(c,gradient(c,0,254,0,395,[[0,'#030810'],[.39,'#03081000'],[.68,'#03081000'],[1,'#030810']]));
+  c.beginPath();
+  c.moveTo(65,351);
+  c.bezierCurveTo(143,234,232,421,373,292);
+  stroke(c,'#affbff',1.8);
+  for(const [x,y] of [[65,351],[373,292]]) {
+    glow(c,x,y,38,'#23e2fc99');
+    dot(c,x,y,7,'#071a23');
+    dot(c,x,y,4,'#fff');
+    flare(c,x,y,12);
+  }
+  for(let i=0;i<120;i++) dot(c,r()*W,280+r()*96,r(),'#9eeaff9e');
+  c.restore();
+}
+
+function drawDoor(c) {
+  const r=random(86);
+  glow(c,225,374,207,'#08b1c780');
+  glow(c,225,273,124,'#47dde75e',1.6);
+  for(let i=0;i<260;i++) {
+    const x=r()*W;
+    const h=Math.pow(Math.abs(225-x)/215,1.4)*r()*106;
+    segment(c,x,384-h,x,384,'#75e7fa21',r()*1.25);
+  }
+  fill(c,gradient(c,184,243,255,367,[[0,'#f1ffff'],[.4,'#a5ffff'],[1,'#29c6e6']]),180,211,90,173);
+  c.beginPath();
+  c.moveTo(180,211);
+  c.lineTo(242,231);
+  c.lineTo(242,371);
+  c.lineTo(180,384);
+  c.closePath();
+  c.fillStyle=gradient(c,188,320,245,320,[[0,'#021322'],[1,'#0b3444']]);
+  c.fill();
+  stroke(c,'#96f6ff');
+  dot(c,233,306,2,'#a5ffff');
+  for(let i=0;i<180;i++) {
+    const t=r(), u=242+28*t;
+    const col=gradient(c,0,384,0,446,[[0,'#baffff88'],[1,'#4bfaff00']]);
+    segment(c,u,384,50+215*t,446,col,.95);
+  }
+  glow(c,225,384,223,'#6de6ff99',.019);
+  flare(c,266,219,9);
+}
+
+function drawLetter(c) {
+  glow(c,50,220,349,'#07526756');
+  glow(c,435,414,231,'#06465540');
+  c.save();
+  c.translate(492,124);
+  c.rotate(-.68);
+  ribbon(c,0,240,14,83);
+  c.restore();
+  flare(c,47,146,6);
+  flare(c,47,310,6);
+  segment(c,47,159,47,284,'#8bd8e540');
+  segment(c,47,323,47,446,'#8bd8e540');
+  segment(c,35,479,415,479,'#8bd8e547');
+}
+
+function drawHorizon(c) {
+  const r=random(154);
+  glow(c,225,300,227,'#0a849c69',.74);
+  const baseline = x => 300 + .00138*(x-225)**2;
+  for(let i=0;i<1200;i++) {
+    const x=r()*450;
+    const y=baseline(x)-r()**2*65;
+    dot(c,x,y,r()*.78+.2,'rgba(134,249,255,'+r()*.78+')');
+  }
+  for(let i=0;i<78;i++) {
+    const t=i/77;
+    c.beginPath();
+    for(let x=0;x<=450;x+=2) {
+      const y=baseline(x)+t*117+Math.sin(t*Math.PI)*(noise(x/80,t*3)*29+Math.sin(x/26+t*4)*14);
+      c.lineTo(x,y);
+    }
+    stroke(c,i===0?'#afffff':'rgba(78,229,244,'+(.38*(1-t))+')',i===0?1.6:.67);
+  }
+  glow(c,225,300,221,'#4cefffab',.128);
+  glow(c,225,300,137,'#dbffff',.025);
+  flare(c,225,300,9);
+  fill(c,gradient(c,0,320,0,460,[[0,'#02081000'],[.62,'#020810e8'],[1,'#02081000']]),0,320,W,140);
+}
+
+const art = [drawOpening,drawTotal,drawFibers,drawMountains,drawCalendar,drawHours,
+             drawBook,drawGalaxy,drawRoute,drawDoor,drawLetter,drawHorizon];
+const vignette = [0, .17, .21, .09, .16, .14, .1, .07, .11, .08, .16, 0];
+
+// Text stays selectable by accessibility tools. Fixture strings go only to
+// textContent or Canvas text functions, including the future extract fields.
+function buildShot(index, data) {
+  const shot=document.createElement('section');
+  shot.className='shot';
+  shot.setAttribute('aria-label',t(chapters[index]));
+  const c=surface();
+  c.canvas.className='layer';
+  c.canvas.setAttribute('aria-hidden','true');
+  shot.append(c.canvas);
+  fill(c,'rgba(1,6,12,'+vignette[index]+')');
+  art[index](c);
+  function line(text,y,classes='',x=34,width=382,tag='p') {
+    const el=document.createElement(tag);
+    el.className='line '+classes;
+    el.style.cssText='top:'+y+'px;left:'+x+'px;width:'+width+'px';
+    el.textContent=text;
+    shot.append(el);
+    return el;
+  }
+  const center=(text,y,cls,x,width) => line(text,y,'center '+cls,x,width);
+  const heading=(text,y,cls='title')=>line(text,y,cls,26,398,'h1');
+  const label=(key,y=98,cls='')=>line(t(key),y,'kicker '+cls);
+  function stat(value,unit,x,y=127) {
+    center(value,y,'stat',x,190);
+    center(t(unit),y+62,'small',x,190);
+  }
+  const a=stats;
+  switch(index) {
+    case 0:
+      center(example.year+'   /   '+t('app'),107,'kicker gem');
+      heading(t('hello',example),447,'center hello');
+      center(t('ask'),532,'ask');
+      break;
+    case 1:
+      center(t('total'),119,'kicker gem');
+      heading(number(a.total),167,'center number giant');
+      center(t('questions'),286,'ask');
+      stat(a.clients.length,'clients',27,503);
+      stat(a.perDay,'average',233,503);
+      break;
+    case 2:
+      center(t('tools'),91,'kicker gem ink');
+      heading(percent(a.clients[0].share),271,'center stat ink');
+      center(a.clients[0].name,337,'ink white');
+      a.clients.slice(1).forEach((client,i) => {
+        center(percent(client.share),533,'white',30+i*135,120);
+        center(client.name,561,'small',30+i*135,120);
+      });
+      break;
+    case 3:
+      label('peak');
+      heading(data.month,129,'stat');
+      line('+'+a.lift+'%  '+t('over'),203,'note accent');
+      center(number(a.high),239,'mono white',monthX(a.month)-37,74);
+      example.monthly.forEach((n,i)=>center(pad(i+1),540,'mono '+(i===a.month?'accent':'small'),monthX(i)-16,32));
+      break;
+    case 4:
+      center(t('calendar'),92,'kicker gem');
+      stat(a.active,'active',27);
+      stat(a.longest,'longest',233);
+      for(let i=0;i<12;i++) {
+        const name=new Date(Date.UTC(example.year,i,1)).toLocaleDateString(lang,{month:'short',timeZone:'UTC'});
+        center(name,225+Math.floor(i/4)*100,'small',25+(i%4)*100,100);
+      }
+      line(t('streak'),546,'small',58,165);
+      line(dateText(a.begin)+' – '+dateText(a.end),546,'small white',229,192).style.textAlign='right';
+      break;
+    case 5:
+      label('clock');
+      heading(data.hour,127,'number');
+      line(t('clockLabel'),224,'small');
+      for (let i=0;i<24;i+=4) center(pad((i+12)%24)+':00',470,'mono small',8+i*(380/23),54);
+      center(a.nightShare+'%  '+t('clockWindow'),528,'note accent',24,402);
+      break;
+    case 6:
+      center(t('books'),99,'kicker gem');
+      heading(data.chars,137,'number center');
+      center(t('chars'),236,'note');
+      center(t('volumes',a),500,'title');
+      center(t('basis',{size:data.size}),560,'small');
+      break;
+    case 7:
+      center(t('topics'),97,'kicker gem');
+      for(const {id,count} of a.topics) {
+        const [x,y]=topicCenters[id];
+        const size=id===a.top.id?44:Math.round(13+count/a.top.count*16);
+        const term=center(t('topic'+id),y-size*.7,'ink '+(id===a.top.id?'white':'accent'),x-98,196);
+        term.style.fontSize=size+'px';
+        term.style.fontWeight=id===a.top.id?'600':'500';
+      }
+      center(a.top.early+'   →   '+a.top.late,500,'title');
+      center(t('halves',data),560,'small',20,410);
+      break;
+    case 8:
+      line(dateText(a.first)+'   /   '+t('first'),105,'kicker');
+      line('“'+data.first+'”',146,'quote');
+      line(dateText(a.last)+'   /   '+t('last'),402,'kicker');
+      line('“'+data.final+'”',441,'quote');
+      line(t('masked'),564,'small');
+      break;
+    case 9:
+      center(t('theme'),98,'kicker gem');
+      heading(data.theme,404,'word center');
+      center(data.sentence,502,'note',41,368);
+      center(t('letter'),578,'small');
+      break;
+    case 10:
+      label('letter');
+      data.quotes.forEach((quote,i)=>line('“'+quote+'”',128+i*164,'quote passage',71,349));
+      label('portrait',498);
+      line(data.portrait,531,'note');
+      break;
+    case 11:
+      center(t('dedication',example),90,'kicker gem');
+      center(t('award'),335,'tag');
+      heading(data.title,368,'title center');
+      center(data.comment,434,'note',40,370);
+      center(t('wish',{year:example.year+1}),512,'tag');
+      center(data.wish,543,'note');
+      break;
+  }
+  return shot;
+}
+
+const icons={
+  play:'<path fill="currentColor" d="M6 4v16l13-8z"/>',
+  pause:'<path stroke-width="4" d="M8 5v14m8-14v14"/>',
+  prev:'<path d="m15 5-7 7 7 7"/>', next:'<path d="m9 5 7 7-7 7"/>',
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>', close:'<path d="m6 6 12 12M18 6 6 18"/>',
+  speak:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
+  mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/>',
+  save:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+  replay:'<path d="M4 4v6h6M4 10a8.3 8.3 0 1 1 .8 7"/>'
+};
+function button(id,icon,key,caption='') {
+  const el=$(id);
+  el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[icon]+'</svg>';
+  el.append(document.createTextNode(caption));
+  el.setAttribute('aria-label',t(key));
+  el.title=t(key);
+}
+
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const foreground=surface(W,H,2,$('companion'));
+let data=story(), index=0, elapsed=0, ambient=0, playing=false, cover=true, ended=false;
+let shot, move=null, currentCue=-1, frameId=0, previousTime=null, noticeTimer;
+let guide={x:225, y:292, radius:103};
+const destinations=chapters.map((_,i)=>i===0?guide:i===last?{x:225,y:212,radius:58}:{x:47,y:650,radius:20});
+const progressBars=[], chapterButtons=[];
+const nowInFilm=()=>sum(seconds.slice(0,index))+elapsed;
+
+function notice(message) {
+  clearTimeout(noticeTimer);
+  $('notice').textContent=message;
+  $('notice').hidden=false;
+  noticeTimer=setTimeout(()=>$('notice').hidden=true,3000);
+}
+
+// Local voices only. A missing engine, failed utterance or stuck browser
+// callback must never prevent the subtitle timeline from completing.
+const synth=window.speechSynthesis;
+let narration=true, utterance=null, speechLimit=0;
+let orbTime=0, lastAccent=null, voiceLevel=0, ripplePhase=0;
+
+// Word boundaries add accents. Engines with only start/end events still
+// sustain a softer pulse for the duration of the local utterance.
+function advanceOrb(dt) {
+  orbTime+=dt;
+  const active=playing && narration && utterance && lastAccent!==null;
+  const target=active ? .37+.43*Math.exp(-6*(orbTime-lastAccent))
+    +.12*Math.sin(orbTime*12)+.08*Math.sin(orbTime*19) : 0;
+  const rate=target>voiceLevel?17:5;
+  voiceLevel+=(target-voiceLevel)*(1-Math.exp(-rate*dt));
+  // Integrate speed instead of multiplying elapsed time when speech changes.
+  ripplePhase=(ripplePhase+dt*(.21+.58*voiceLevel))%1;
+}
+function localVoice() {
+  if (!synth || !window.SpeechSynthesisUtterance) return null;
+  const voices=synth.getVoices().filter(v=>v.localService===true);
+  const code=lang==='en'?'en-US':lang;
+  const match=v=>v.lang.replace('_','-').toLowerCase();
+  return voices.find(v=>match(v)===code.toLowerCase()) ||
+    voices.find(v=>match(v).split('-')[0]===code.slice(0,2)) || null;
+}
+function soundIcon() {
+  const available=localVoice(), on=narration && available;
+  button('sound',on?'speak':'mute',available?(on?'mute':'speak'):'unavailable');
+  $('sound').setAttribute('aria-pressed',String(Boolean(on)));
+}
+function stopVoice() {
+  if (!utterance) return;
+  utterance.onstart=utterance.onboundary=utterance.onend=utterance.onerror=null;
+  utterance=null;
+  synth.cancel();
+}
+function speakCue() {
+  stopVoice();
+  if(!playing || !narration || currentCue<0) return;
+  const voice=localVoice();
+  if(!voice) return;
+  try {
+    const u=new SpeechSynthesisUtterance(data.captions[index][currentCue]);
+    u.voice=voice;
+    u.lang=voice.lang;
+    u.rate=1;
+    lastAccent=null;
+    u.onstart=u.onboundary=()=>{ if(utterance===u) lastAccent=orbTime; };
+    u.onend=()=>{ if(utterance===u) utterance=null; };
+    u.onerror=()=>{
+      if(utterance!==u) return;
+      utterance=null;
+      narration=false;
+      soundIcon();
+      notice(t('unavailable'));
+    };
+    utterance=u;
+    speechLimit=performance.now()+11000;
+    synth.speak(u);
+  } catch {
+    stopVoice();
+    narration=false;
+    soundIcon();
+    notice(t('unavailable'));
+  }
+}
+function cue(i) {
+  currentCue=i;
+  $('subtitle').textContent=data.captions[index][i];
+  speakCue();
+}
+function updateUI() {
+  $('launch').hidden=!cover;
+  $('player').hidden=cover;
+  $('outro').hidden=!ended;
+  $('narration').hidden=ended;
+  const centered=index===0 || index===last;
+  $('narration').style.left=centered?'27px':'84px';
+  $('narration').style.justifyContent=centered?'center':'flex-start';
+  $('subtitle').style.textAlign=centered?'center':'left';
+  button('toggle',ended?'replay':playing?'pause':'play',ended?'replay':playing?'pause':'play');
+  button('next',ended?'replay':'next',ended?'replay':index===last?'finish':'next');
+  button('chapters','menu','menu',pad(index+1)+'/'+chapters.length);
+  chapterButtons.forEach((b,i)=>{
+    if(i===index) b.setAttribute('aria-current','true');
+    else b.removeAttribute('aria-current');
+  });
+  updateProgress();
+}
+function updateProgress() {
+  const text=timestamp(nowInFilm());
+  if ($('readout').textContent!==text) $('readout').textContent=text;
+  progressBars.forEach((bar,i)=>{
+    const ratio=i<index?1:i===index?clamp(elapsed/seconds[index]):0;
+    bar.style.transform='scaleX('+ratio+')';
+  });
+}
+function translate() {
+  document.documentElement.lang=lang;
+  document.title='Neon · '+t('app');
+  data=story();
+  $('locale').value=lang;
+  $('locale').setAttribute('aria-label',t('language'));
+  $('language').textContent=t('short');
+  $('sample').textContent=t('sample');
+  $('duration').textContent=t('duration',{count:chapters.length,time:timestamp(sum(seconds))});
+  $('indexTitle').textContent=t('menu');
+  $('transport').setAttribute('aria-label',t('app'));
+  button('start','play','start',t('start'));
+  button('prev','prev','prev');
+  button('again','replay','replay',t('replay'));
+  button('save','save','save',t('save'));
+  button('close','close','close');
+  soundIcon();
+  chapterButtons.forEach((b,i)=>{
+    b.replaceChildren();
+    const counter=document.createElement('span');
+    counter.textContent=pad(i+1);
+    b.append(counter,document.createTextNode(t(chapters[i])));
+    const step=progressBars[i].parentNode;
+    step.setAttribute('aria-label',b.textContent);
+    step.title=t(chapters[i]);
+  });
+  updateUI();
+}
+
+// Forward cuts push through a scene, reverse cuts pull back. The star field
+// slides more slowly than the foreground and the same guide follows a curved path.
+function settle() {
+  move?.outgoing?.remove();
+  move=null;
+  guide=destinations[index];
+  shot.style.opacity='1';
+  shot.style.transform='';
+  for (const line of shot.children) { line.style.opacity=''; line.style.transform=''; }
+}
+function showShot(target,animate) {
+  const direction=target<index?-1:1;
+  const old=shot;
+  move?.outgoing?.remove();
+  index=target;
+  shot=buildShot(index,data);
+  $('camera').append(shot);
+  if(old && animate && !reduced.matches && playing) {
+    old.setAttribute('aria-hidden','true');
+    move={outgoing:old, direction, from:guide, time:0};
+  } else {
+    old?.remove();
+    move=null;
+    settle();
+  }
+}
+function trackCamera(dt) {
+  if(!move) return;
+  move.time+=dt;
+  const {time,direction,from,outgoing}=move, destination=destinations[index];
+  const u=clamp(time/1.32), shift=smooth(u), f=ease((u-.15)/.85);
+  const vertical=index%3===0?-1:1;
+  outgoing.style.opacity=1-smooth(u/.48);
+  outgoing.style.transform='translate3d('+(-direction*shift*72)+'px,'+(-vertical*shift*110)+'px,0) scale('+(1+direction*shift*.7)+')';
+  shot.style.opacity=smooth((u-.15)/.45);
+  shot.style.transform='translate3d('+(direction*(1-f)*40)+'px,'+(vertical*(1-f)*76)+'px,0) scale('+(1-direction*(1-f)*.28)+')';
+  const arc=Math.sin(shift*Math.PI)*Math.sign(destination.y-from.y);
+  guide={
+    x:from.x+(destination.x-from.x)*shift-arc*58,
+    y:from.y+(destination.y-from.y)*shift,
+    radius:from.radius+(destination.radius-from.radius)*ease(u)
+  };
+  for(let i=1;i<shot.children.length;i++) {
+    const s=ease((u-.21-Math.min(i,8)*.035)/.5);
+    shot.children[i].style.opacity=s;
+    shot.children[i].style.transform='translateY('+(1-s)*15+'px)';
+  }
+  if(u>=1) settle();
+}
+
+// The plotted values stay fixed. Moving highlights follow the plotted scale.
+function animateDetails(c,time,p) {
+  const a=stats, canvas=shot.firstChild;
+  const w=Math.sin(time*.66);
+  if(index===0 || index===1 || index===7) {
+    canvas.style.transform='scale(1.045) translate('+w*6+'px,'+Math.cos(time*.39)*4+'px)';
+  }
+  if(playing && (index===1 || index===6)) {
+    const actual=index===1?a.total:example.characters;
+    shot.querySelector('h1').textContent=number(Math.round(actual*ease((elapsed-.37)/1.8)));
+  }
+  if(index===2) {
+    canvas.style.transformOrigin='50% 319px';
+    canvas.style.transform='rotate('+(w*3+(1-ease(elapsed/2))*13)+'deg) scale('+(1+w*.014)+')';
+  }
+  if(index===3) {
+    const i=Math.min(a.month,Math.floor(p*20));
+    flare(c,monthX(i),509-example.monthly[i]/a.high*213,7+w*3);
+  }
+  if(index===5) {
+    for(let i=10;i<14;i++) {
+      const h=443-183*example.hourly[(12+i)%24]/example.hourly[a.hour];
+      glow(c,35+i*380/23,h,13+6*Math.sin(time*2+i),'#69efffaa');
+    }
+  }
+  if(index===6 || index===9) {
+    const r=random(948), y=index===6?420:380;
+    for(let i=0;i<76;i++) {
+      const u=(time*.12+r())%1;
+      const x=225+(r()-.5)*(40+106*u)+16*Math.sin(5*u);
+      dot(c,x,y-165*u,r()*1.6,'rgba(190,249,255,'+Math.sin(u*Math.PI)+')');
+    }
+  }
+  if(index===8) {
+    const u=clamp((p-.1)*1.75), v=1-u;
+    const cubic=(a,b,d,e)=>v**3*a+3*v*v*u*b+3*v*u*u*d+u**3*e;
+    flare(c,cubic(65,143,232,373),cubic(351,234,421,292),10+w*2);
+  }
+}
+function paint(dt) {
+  const c=foreground;
+  c.clearRect(0,0,W,H);
+  const motion=!reduced.matches;
+  if(motion) {
+    advanceOrb(dt);
+    if(playing) trackCamera(dt);
+    const t=ambient;
+    const depth=move?Math.sin(move.time/1.32*Math.PI)*move.direction:0;
+    $('space').style.transform='translate('+(Math.sin(t*.08)*17-9*depth)+'px,'+(Math.cos(t*.1)*14-15*depth)+'px)';
+    c.save();
+    c.globalAlpha=move?smooth((move.time-.38)/.82):1;
+    animateDetails(c,t,elapsed/seconds[index]);
+    c.restore();
+    const r=random(72);
+    for(let i=0;i<30;i++) {
+      const x=r()*W, y=80+r()*502, z=(Math.sin(t*1.4+i)+1)/2;
+      if(i%6===0) flare(c,x,y,3,.47*z);
+      else dot(c,x,y,r()*1.1,'rgba(155,242,255,'+z*.78+')');
+    }
+  }
+  orb(c,guide.x,guide.y,guide.radius,motion?orbTime:0,motion?voiceLevel:0,motion?ripplePhase:0);
+}
+function frame(now) {
+  frameId=0;
+  const dt=previousTime===null?0:Math.min(.16,Math.max(0,(now-previousTime)/1000));
+  previousTime=now;
+  if(cover || playing) ambient+=dt;
+  if (playing) {
+    const cues=data.captions[index].length, until=seconds[index]*(currentCue+1)/cues;
+    elapsed=Math.min(elapsed+dt,until);
+    if (elapsed>=until && (!utterance || now>=speechLimit)) {
+      if (currentCue+1<cues) cue(currentCue+1);
+      else if(index<last) jump(index+1,true);
+      else finish();
+    }
+    updateProgress();
+  }
+  if(!reduced.matches) paint(dt);
+  requestFrame();
+}
+function requestFrame() {
+  if(!frameId && !document.hidden && (playing || !reduced.matches)) {
+    frameId=requestAnimationFrame(frame);
+  }
+}
+function jump(target,autoplay=playing) {
+  stopVoice();
+  cover=false;
+  ended=false;
+  playing=autoplay;
+  elapsed=0;
+  previousTime=null;
+  showShot(target,target!==index);
+  updateUI();
+  cue(0);
+  paint(0);
+  requestFrame();
+}
+function start() {
+  jump(0,true);
+  $('toggle').focus({preventScroll:true});
+}
+function finish() {
+  stopVoice();
+  playing=false;
+  ended=true;
+  elapsed=seconds[last];
+  settle();
+  updateUI();
+  paint(0);
+}
+function toggle() {
+  if(cover || ended) return start();
+  playing=!playing;
+  previousTime=null;
+  if(playing) speakCue();
+  else stopVoice();
+  updateUI();
+  requestFrame();
+}
+function next() {
+  if(ended) return start();
+  if(index===last) return finish();
+  jump(index+1);
+}
+function prev() { jump(Math.max(0,index-1)); }
+
+// Render at the export resolution without capturing any player controls.
+function poster() {
+  const c=surface(W,H,2.4);
+  c.drawImage($('space'),-30,-38,510,876);
+  drawHorizon(c);
+  orb(c,225,212,58,0);
+  function text(value,y,size,color='white',weight=500,x=225,max=390) {
+    c.fillStyle=color;
+    c.font=weight+' '+size+'px '+getComputedStyle(document.documentElement).fontFamily;
+    c.textAlign='center';
+    c.textBaseline='middle';
+    c.fillText(value,x,y,max);
+  }
+  function paragraph(value,y) {
+    const words=value.split(lang==='en'?' ':'');
+    const gap=lang==='en'?' ':'';
+    c.font='18px '+getComputedStyle(document.documentElement).fontFamily;
+    const rows=[''];
+    for (const word of words) {
+      const i=rows.length-1;
+      const next=rows[i]?rows[i]+gap+word:word;
+      if(c.measureText(next).width>365) rows.push(word);
+      else rows[i]=next;
+    }
+    rows.forEach((s,i)=>text(s,y+i*26,18,'#daecf0',400));
+  }
+  const cyan='#83f4ff';
+  text('N E O N   /   '+t('sample'),46,12,'#b4d0da',600);
+  text(t('dedication',example),97,16,cyan);
+  text(t('award'),349,14,cyan);
+  text(data.title,397,48,'white',600);
+  paragraph(data.comment,454);
+  text(t('wish',{year:example.year+1}),536,14,cyan);
+  paragraph(data.wish,574);
+  segment(c,36,642,414,642,'#acf7ff48',.75);
+  [number(stats.total),stats.active,stats.longest].forEach((value,i)=>{
+    text(value,691,30,'white',500,91+134*i,124);
+    text(t(['questions','active','longest'][i]),730,13,'#aec7d1',400,91+134*i,123);
+  });
+  return c.canvas;
+}
+function savePoster() {
+  poster().toBlob(blob=>{
+    if(!blob) return notice(t('failed'));
+    const url=URL.createObjectURL(blob), link=document.createElement('a');
+    link.download='neon-'+example.year+'-'+lang+'.png';
+    link.href=url;
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  },'image/png');
+}
+
+let resumeAfterMenu=false;
+function openMenu() {
+  resumeAfterMenu=playing;
+  if(playing) toggle();
+  $('film').inert=true;
+  $('menu').hidden=false;
+  chapterButtons[index].focus({preventScroll:true});
+}
+function closeMenu(target) {
+  $('menu').hidden=true;
+  $('film').inert=false;
+  if(Number.isInteger(target)) jump(target,resumeAfterMenu);
+  else if(resumeAfterMenu) toggle();
+  $('chapters').focus({preventScroll:true});
+}
+chapters.forEach((_,i)=>{
+  const step=document.createElement('button');
+  step.className='step';
+  const bar=document.createElement('i');
+  step.append(bar);
+  step.onclick=()=>jump(i);
+  $('progress').append(step);
+  progressBars.push(bar);
+
+  const option=document.createElement('button');
+  option.className='choice';
+  option.onclick=()=>closeMenu(i);
+  $('choices').append(option);
+  chapterButtons.push(option);
+});
+$('locale').onchange=()=>{
+  lang=$('locale').value;
+  try { localStorage.setItem(preference,lang); } catch { /* Keep this tab's choice. */ }
+  $('notice').hidden=true;
+  translate();
+  showShot(index,false);
+  if(!cover && !ended) cue(currentCue);
+  paint(0);
+};
+$('sound').onclick=()=>{
+  if(!localVoice()) return notice(t('unavailable'));
+  narration=!narration;
+  soundIcon();
+  speakCue();
+};
+synth?.addEventListener?.('voiceschanged',soundIcon);
+$('start').onclick=$('again').onclick=start;
+$('prev').onclick=prev;
+$('next').onclick=next;
+$('toggle').onclick=toggle;
+$('chapters').onclick=openMenu;
+$('close').onclick=()=>closeMenu();
+$('save').onclick=savePoster;
+document.addEventListener('keydown',event=>{
+  if(event.altKey || event.ctrlKey || event.metaKey || event.target=== $('locale')) return;
+  if(!$('menu').hidden) {
+    if(event.key==='Escape') closeMenu();
+    if(event.key==='Tab') {
+      const first=$('close'), final=chapterButtons[last];
+      if(event.shiftKey && document.activeElement===first) { event.preventDefault(); final.focus(); }
+      else if(!event.shiftKey && document.activeElement===final) { event.preventDefault(); first.focus(); }
+    }
+    return;
+  }
+  if(event.code==='Space' && (!event.target.closest('button') || event.target===$('toggle'))) {
+    event.preventDefault();
+    toggle();
+  }
+  if(cover) return;
+  if(event.key==='ArrowRight') next();
+  if(event.key==='ArrowLeft') prev();
+});
+let touch=null;
+$('film').addEventListener('pointerdown',event=>{
+  if(!cover && !event.target.closest('button,header,select')) touch={x:event.clientX,y:event.clientY};
+});
+$('film').addEventListener('pointercancel',()=>touch=null);
+$('film').addEventListener('pointerup',event=>{
+  if(!touch) return;
+  const dx=event.clientX-touch.x, dy=event.clientY-touch.y;
+  touch=null;
+  if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.3) dx<0?next():prev();
+  else if(Math.hypot(dx,dy)<8) toggle();
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden && playing) toggle();
+  previousTime=null;
+  requestFrame();
+});
+window.addEventListener('pagehide',stopVoice);
+reduced.addEventListener('change',()=>{
+  showShot(index,false);
+  paint(0);
+  requestFrame();
+});
+function resize() {
+  const width=$('viewer').clientWidth, height=$('viewer').clientHeight;
+  const inset=width/height>=.8 && height>=520 ? Math.min(height*.055,56) : 0;
+  const scale=Math.min(width/W,(height-inset)/H);
+  $('stage').style.transform='scale('+scale+')';
+  backdrop(width,height);
+}
+window.addEventListener('resize',resize);
+resize();
+makeSpace();
+translate();
+showShot(0,false);
+paint(0);
+requestFrame();
+</script>
+</body>
+</html>
