@@ -418,7 +418,7 @@ const copy = {
   close: ['Close','关闭','關閉'],
   replay: ['Replay','重播','重播'],
   finish: ['Show poster','查看海报','查看海報'],
-  save: ['Save poster','保存海报','儲存海報'],
+  save: ['Save poster (PNG)','保存海报 (PNG)','儲存海報 (PNG)'],
   failed: ['Could not save this poster.','海报保存失败。','海報儲存失敗。'],
   hello: ['Hi, {name}.','嗨，{name}。','嗨，{name}。'],
   ask: ['How was your year?', '这一年，你过得怎么样？','這一年，你過得怎麼樣？'],
@@ -1932,59 +1932,96 @@ function next() {
 }
 function prev() { jump(Math.max(0,index-1)); }
 
-// Render at the export resolution without capturing any player controls.
+// Draw a fresh 1080 × 1920 image using only the reviewed story and counts.
 function poster() {
   const c=surface(W,H,2.4);
   c.drawImage($('space'),-30,-38,510,876);
   drawHorizon(c);
   orb(c,225,212,58,0);
+  const family=getComputedStyle(document.documentElement).fontFamily;
+  const cyan='#83f4ff';
   function text(value,y,size,color='white',weight=500,x=225,max=390) {
     c.fillStyle=color;
-    c.font=weight+' '+size+'px '+getComputedStyle(document.documentElement).fontFamily;
+    c.font=weight+' '+size+'px '+family;
+    const width=c.measureText(value).width;
+    if(width>max) c.font=weight+' '+Math.max(13,size*max/width)+'px '+family;
     c.textAlign='center';
     c.textBaseline='middle';
     c.fillText(value,x,y,max);
   }
-  function paragraph(value,y) {
-    const gap=/[\u3000-\u9fff]/.test(value)?'':' ';
-    const words=gap ? value.split(' ') : Array.from(value);
-    c.font='18px '+getComputedStyle(document.documentElement).fontFamily;
-    const rows=[''];
-    for (const word of words) {
-      const i=rows.length-1;
-      const next=rows[i]?rows[i]+gap+word:word;
-      if(c.measureText(next).width>365) rows.push(word);
-      else rows[i]=next;
-    }
-    rows.forEach((s,i)=>text(s,y+i*26,18,'#daecf0',400));
+  text('N E O N   /   '+sourceLabel(),42,12,'#b4d0da',600);
+  text(headingText(),90,16,cyan);
+
+  // Collapse omitted fields, including their labels. Keep long bilingual
+  // excerpts above the divider even when both notes span several lines.
+  const lines=[];
+  function line(value,size,gap,color='white',weight=500) {
+    lines.push({value,size,gap:lines.length ? gap : 0,color,weight});
   }
-  const cyan='#83f4ff';
-  text('N E O N   /   '+sourceLabel(),46,12,'#b4d0da',600);
-  text(headingText(),97,16,cyan);
-  text(t(data.title?'award':'end'),349,14,cyan);
-  text(data.title || (hiddenItems.has('award') ? t('hidden') : String(yearOfRecap()+1)),397,48,'white',600);
-  paragraph(data.comment,448);
-  text(t('wish',{year:yearOfRecap()+1}),536,14,cyan);
-  paragraph(data.wish || placeholder('nextWish','noLetter'),563);
-  segment(c,36,642,414,642,'#acf7ff48',.75);
-  [number(stats.total),stats.active,stats.longest].forEach((value,i)=>{
-    text(value,691,30,'white',500,91+134*i,124);
-    text(t([report?'turns':'questions','active','longest'][i]),730,13,'#aec7d1',400,91+134*i,123);
+  function note(value,gap) {
+    c.font='400 17px '+family;
+    // Let text() fit a short overrun instead of leaving one word on its own.
+    if(c.measureText(value).width<=410) return line(value,17,gap,'#daecf0',400);
+    let row='';
+    for(const word of value.match(/[\u3000-\u9fff]|[^\s\u3000-\u9fff]+|\s+/gu)) {
+      if(row && c.measureText(row+word).width>370) {
+        line(row.trimEnd(),17,gap,'#daecf0',400);
+        row='';
+        gap=5;
+      }
+      row+=row ? word : word.trimStart();
+    }
+    if(row) line(row,17,gap,'#daecf0',400);
+  }
+  if(data.title) {
+    line(t('award'),14,0,cyan);
+    line(data.title,44,12,'white',600);
+  }
+  if(data.comment) note(data.comment,14);
+  if(data.theme) {
+    line(t('theme'),14,21,cyan);
+    line(data.theme,28,9,'white',600);
+  }
+  if(data.wish) {
+    line(t('wish',{year:yearOfRecap()+1}),14,21,cyan);
+    note(data.wish,10);
+  }
+  const height=sum(lines.map(row=>row.size+row.gap));
+  const scale=Math.min(1,284/Math.max(1,height));
+  const divider=lines.length ? 646 : 496;
+  let y=(336+divider-height*scale)/2;
+  for(const row of lines) {
+    y+=row.gap*scale;
+    text(row.value,y+row.size*scale/2,row.size*scale,row.color,row.weight);
+    y+=row.size*scale;
+  }
+  segment(c,36,divider,414,divider,'#acf7ff48',.75);
+  [stats.total,stats.active,stats.longest].forEach((value,i)=>{
+    text(number(value),divider+49,30,'white',500,91+134*i,124);
+    text(t([report?'turns':'questions','active','longest'][i]),divider+88,13,'#aec7d1',400,91+134*i,123);
   });
   return c.canvas;
 }
 function savePoster() {
-  if(!approved || !ended) return;
-  const rendered=data;
-  poster().toBlob(blob=>{
-    if(!approved || data!==rendered) return;
+  if(!approved || !ended || $('save').disabled) return;
+  // A replay can reach the end again with the same data before encoding finishes.
+  const finalShot=shot;
+  $('save').disabled=true;
+  function download(blob) {
+    $('save').disabled=false;
+    if(!approved || !ended || shot!==finalShot) return;
     if(!blob) return notice(t('failed'));
-    const url=URL.createObjectURL(blob), link=document.createElement('a');
+    const link=document.createElement('a');
     link.download='neon-'+yearOfRecap()+'-'+lang+'.png';
-    link.href=url;
-    link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),30000);
-  },'image/png');
+    try {
+      const url=URL.createObjectURL(blob);
+      link.href=url;
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+      link.click();
+    } catch { notice(t('failed')); }
+  }
+  try { poster().toBlob(download,'image/png'); }
+  catch { download(null); }
 }
 
 // Re-entering review discards the prior film, pending speech and DOM text.

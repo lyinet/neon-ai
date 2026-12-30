@@ -27,6 +27,7 @@ const summary = buildRecapStats(rows, {year, letter, timeZone:'Asia/Taipei'});
 // operations, reject non-finite coordinates and collect text sent to each sink.
 async function player({body=summary, status=200, file=false, search='', saved, motion=false, config={source:'browser'}, speech, noBrowser=false}={}) {
   const audio=[], spoken=[], printed=[], requests=[], storage=new Map([['neon.recap-demo.language',saved]]);
+  const encodings=[], downloads=[], cleanup=[], revoked=[];
   const noop=()=>{};
   const events={};
   const pixels=(w,h)=>({data:new Uint8ClampedArray(w*h*4)});
@@ -51,6 +52,14 @@ async function player({body=summary, status=200, file=false, search='', saved, m
     setAttribute(name,value) { this[name]=value; }
     removeAttribute(name) { delete this[name]; }
     addEventListener() {}
+    toBlob(done,type) {
+      assert.equal(this.tag,'canvas');
+      encodings.push({width:this.width,height:this.height,type,done});
+    }
+    click() {
+      assert.equal(this.tag,'a');
+      downloads.push([this.download,this.href]);
+    }
     getContext() {
       const gradient=()=>({addColorStop:noop});
       return new Proxy({
@@ -80,8 +89,12 @@ async function player({body=summary, status=200, file=false, search='', saved, m
     history:{replaceState:noop}, localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
     requestAnimationFrame:()=>1, matchMedia:()=>({matches:!motion,addEventListener:noop}),
     getComputedStyle:()=>({fontFamily:'sans-serif'}), addEventListener:noop,
-    setTimeout:()=>1, clearTimeout:noop, performance:{now:()=>0},
-    URL,
+    setTimeout:(fn,delay)=>{if(delay===30000) cleanup.push(fn); return 1;},
+    clearTimeout:noop, performance:{now:()=>0},
+    URL:class extends URL {
+      static createObjectURL(blob) { assert.equal(blob.type,'image/png'); return 'blob:poster'; }
+      static revokeObjectURL(url) { revoked.push(url); }
+    },
     AudioContext:class {
       decodeAudioData=async bytes=>({duration:2,bytes});
       createBufferSource=()=>({
@@ -121,7 +134,8 @@ async function player({body=summary, status=200, file=false, search='', saved, m
     assert.doesNotMatch([...scenes,...spoken,...printed].join(' '),/undefined|null|NaN|Infinity|\{\w+\}/);
     return scenes;
   }
-  return {get, click, change, hide, playAll, spoken, printed, storage, requests, evaluate, events, audio};
+  return {get, click, change, hide, playAll, spoken, printed, storage, requests, evaluate, events, audio,
+    encodings, downloads, cleanup, revoked};
 }
 
 test('S1 letter projection, main entry, default locale and three aligned dictionaries', async () => {
@@ -296,6 +310,92 @@ test('full timeline completes, one field can be changed after replay and the pos
   assert.doesNotMatch(p.printed.join(' '),/harvest/);
 });
 
+test('the final button downloads a local PNG with the approved title, theme and exact counts',async()=>{
+  const p=await player();
+  p.click('save');
+  p.click('start');
+  p.click('approve');
+  p.click('save');
+  assert.equal(p.encodings.length,0);
+  p.evaluate('jump(11,false)');
+  p.click('next');
+  assert.equal(p.get('outro').hidden,false);
+  const requests=p.requests.length;
+  for(const [locale,label,theme,counts] of [
+    ['en','Your title','Theme of the year',['messages from you','active days','days in a row']],
+    ['zh-CN','年度称号','年度主题',['条用户消息','天活跃','天连续提问']],
+    ['zh-TW','年度稱號','年度主題',['則使用者訊息','天活躍','天連續提問']]
+  ]) {
+    if(locale!=='en') p.change(locale);
+    assert.match(p.get('save').textContent,/PNG/);
+    p.printed.length=0;
+    p.click('save');
+    p.click('save');
+    assert.equal(p.encodings.length,1);
+    const {width,height,type,done}=p.encodings.shift();
+    assert.deepEqual([width,height,type],[1080,1920,'image/png']);
+    assert.deepEqual(p.printed.slice(2,7),[label,letter.title,letter.comment,theme,letter.theme]);
+    assert.deepEqual(p.printed.slice(-6),['3',counts[0],'3',counts[1],'1',counts[2]]);
+    assert.doesNotMatch(p.printed.join(' '),/blossoms|Codex|test|music|gardener|Excluded/);
+    done(new Blob([],{type}));
+    assert.deepEqual(p.downloads.shift(),['neon-2024-'+locale+'.png','blob:poster']);
+    assert.equal(p.get('save').disabled,false);
+    p.cleanup.shift()();
+    assert.equal(p.revoked.shift(),'blob:poster');
+  }
+  assert.equal(p.requests.length,requests);
+});
+
+test('poster omits hidden or absent blocks, including labels, and keeps zero counts',async()=>{
+  for(const [body,hidden,expected] of [
+    [summary,['theme','comment','nextWish'],['Your title',letter.title]],
+    [summary,['award','comment','nextWish'],['Theme of the year',letter.theme]],
+    [summary,['award','theme','comment','nextWish'],[]],
+    [buildRecapStats([],{year}),[],[]]
+  ]) {
+    const p=await player({body});
+    p.click('start');
+    for(const key of hidden) p.hide(key);
+    p.click('approve');
+    p.evaluate('jump(11,false); finish()');
+    p.printed.length=0;
+    p.click('save');
+    assert.deepEqual(p.printed.slice(2,-6),expected);
+    assert.deepEqual(p.printed.slice(-6),[String(body.totalTurns),'messages from you',
+      String(body.activeDays),'active days',String(body.longestStreak),'days in a row']);
+  }
+});
+
+test('pending PNGs cannot outlive review, language changes or replay, and failed encoding can retry',async()=>{
+  const p=await player();
+  p.click('start');
+  p.click('approve');
+  p.evaluate('jump(11,false); finish()');
+  p.click('save');
+  p.click('privacy');
+  p.hide('theme');
+  p.click('approve');
+  p.evaluate('jump(11,false); finish()');
+  p.encodings.shift().done(new Blob([],{type:'image/png'}));
+  p.click('save');
+  p.change('zh-TW');
+  p.encodings.shift().done(new Blob([],{type:'image/png'}));
+  p.click('save');
+  p.click('again');
+  p.evaluate('jump(11,false); finish()');
+  p.encodings.shift().done(new Blob([],{type:'image/png'}));
+  assert.equal(p.downloads.length,0);
+  p.click('save');
+  p.encodings.shift().done(null);
+  assert.equal(p.get('notice').textContent,'海報儲存失敗。');
+  assert.equal(p.get('save').disabled,false);
+  p.printed.length=0;
+  p.click('save');
+  p.encodings.shift().done(new Blob([],{type:'image/png'}));
+  assert.deepEqual(p.downloads,[['neon-2024-zh-TW.png','blob:poster']]);
+  assert.doesNotMatch(p.printed.join(' '),/Orchard|年度主題/);
+});
+
 test('metadata-only prompts and reviewed excerpt aliases use no demo content',async()=>{
   const body=buildRecapStats([{client:'Codex',role:'user',length:300,timestamp:Date.UTC(year,4)}],{year});
   body.letter={annualTheme:'Exploration',letterQuotes:['First','Second'],portrait:'Curious',nextYearWish:'Keep going'};
@@ -306,6 +406,7 @@ test('metadata-only prompts and reviewed excerpt aliases use no demo content',as
   const scenes=p.playAll();
   assert.match(scenes[8],/No excerpt available/);
   assert.match(scenes[9],/Exploration/);
+  assert.match(p.printed.join(' '),/Theme of the year Exploration/);
   assert.match(scenes[10],/First.*Second.*Curious/);
   assert.match(scenes[11],/Keep going/);
 });

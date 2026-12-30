@@ -93,6 +93,24 @@ What actually matters at the end of a year is **what kept you awake at 2 AM, the
 
 ---
 
+## 🎬 One-click animated recap
+
+**Year in AI** turns a year of conversations into 12 short chapters. See when you were most active, which tools you used and how your questions changed. Add excerpts from your letter to finish with a title and a theme for the year. The interface starts in English and remembers your choice of English, Simplified Chinese or Traditional Chinese.
+
+1. Open **Year in AI** in the app. The player looks for `data/stats.json`, then `stats.json` in the project root. If the summary is missing or unreadable, **DEMO** marks fictional data. You can also open [recap-demo.html](./recap-demo.html) locally and select **Choose stats.json** to load a [summary you prepared](./recap/README.md). The player does not scan chats.
+2. Open **Privacy preview**. Uncheck anything you want to hide, then select **Play my recap**. Use the shield to review your choices again.
+3. At the end, select **Save poster (PNG)**. The 1080 × 1920 poster shows your message count, active days and longest streak. Your title, annual theme, comment and wish appear only when provided and approved.
+
+**Narration.** In **Settings → Recap voice**, keep local browser speech, download a compatible build of **Pokka Mini** or **NeuTTS Mini 1**, or select an OpenAI-compatible speech service. Save and reopen the recap. Local models need a [compatible Python runtime](./recap/README.md). If unavailable, the player falls back to local browser speech or captions. The standalone file uses only local browser speech or captions.
+
+**Privacy.** Use pre-redacted excerpts. Unchecked items stay out of the animation, captions, narration and PNG. The browser creates the image locally. A custom voice service receives approved narration only with your consent for that playback. Review the PNG before sharing it.
+
+<p align="center">
+  <img src="./docs/screenshots/recap-demo.png" width="300" alt="Year in AI demo poster with a fictional title, theme and activity counts" />
+</p>
+
+---
+
 ## 📸 Screenshots
 
 <table>
