@@ -2174,3 +2174,24 @@ pre.out {
   .poster-controls-pane { border-left: 0; border-top: 1px solid var(--border); }
   #posterCanvas { max-height: 44vh; }
 }
+
+/* Recap narration, beside the existing provider configuration. */
+#voiceSettings fieldset { border: 0; min-width: 0; padding: 0; margin: 16px 0 12px; }
+#voiceSettings .check-row { margin: 0; color: var(--ink); }
+#voiceSettings [hidden] { display: none; }
+.voice-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 12px 0; }
+.voice-grid > * { min-width: 0; }
+.voice-model { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.voice-model:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.voice-model progress { display: block; width: 100%; accent-color: var(--ok); height: 7px; margin: 12px 0; }
+.voice-model summary { cursor: pointer; font-size: 12px; color: var(--muted); margin: 8px 0; }
+.voice-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.voice-status [data-state] { overflow-wrap: anywhere; color: var(--ink-soft); }
+.voice-custom { border-top: 1px dashed var(--border); margin-top: 18px; padding-top: 16px; }
+#voiceClearRow { margin-top: 6px !important; }
+#voiceFeedback { color: var(--ok); font-size: 13px; margin-top: 8px; }
+#voiceFeedback[data-error="true"] { color: var(--danger); }
+@media (max-width: 680px) {
+  .voice-grid { grid-template-columns: 1fr; }
+  #voiceSettings .toolbar { align-items: flex-start; flex-wrap: wrap; }
+}

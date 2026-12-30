@@ -25,8 +25,8 @@ const summary = buildRecapStats(rows, {year, letter, timeZone:'Asia/Taipei'});
 
 // Minimal DOM and Canvas spies. Exercise production code including all drawing
 // operations, reject non-finite coordinates and collect text sent to each sink.
-async function player({body=summary, status=200, file=false, search='', saved, motion=false}={}) {
-  const spoken=[], printed=[], requests=[], storage=new Map([['neon.recap-demo.language',saved]]);
+async function player({body=summary, status=200, file=false, search='', saved, motion=false, config={source:'browser'}, speech, noBrowser=false}={}) {
+  const audio=[], spoken=[], printed=[], requests=[], storage=new Map([['neon.recap-demo.language',saved]]);
   const noop=()=>{};
   const events={};
   const pixels=(w,h)=>({data:new Uint8ClampedArray(w*h*4)});
@@ -81,13 +81,22 @@ async function player({body=summary, status=200, file=false, search='', saved, m
     requestAnimationFrame:()=>1, matchMedia:()=>({matches:!motion,addEventListener:noop}),
     getComputedStyle:()=>({fontFamily:'sans-serif'}), addEventListener:noop,
     setTimeout:()=>1, clearTimeout:noop, performance:{now:()=>0},
-    speechSynthesis:{
+    URL,
+    AudioContext:class {
+      decodeAudioData=async bytes=>({duration:2,bytes});
+      createBufferSource=()=>({
+        connect:noop,disconnect:noop,stop(){ this.stopped=true; },start(){ audio.push(this); }
+      });
+    },
+    speechSynthesis:noBrowser?null:{
       getVoices:()=>['en-US','zh-CN','zh-TW'].map(lang=>({lang,localService:true})),
       speak:u=>{ spoken.push(u.text); u.onend(); }, cancel:noop
     },
     SpeechSynthesisUtterance:class {constructor(text){this.text=text;}},
     fetch:async (url,options)=>{
       requests.push([url,options]);
+      if(url==='/api/voice') return {ok:true,json:async()=>config};
+      if(url==='/api/voice/speech') return speech?.(options) ?? {ok:true,arrayBuffer:async()=>options.body};
       return {ok:status===200,status,headers:{get:()=>null},text:async()=>JSON.stringify(body)};
     }
   });
@@ -112,7 +121,7 @@ async function player({body=summary, status=200, file=false, search='', saved, m
     assert.doesNotMatch([...scenes,...spoken,...printed].join(' '),/undefined|null|NaN|Infinity|\{\w+\}/);
     return scenes;
   }
-  return {get, click, change, hide, playAll, spoken, printed, storage, requests, evaluate, events};
+  return {get, click, change, hide, playAll, spoken, printed, storage, requests, evaluate, events, audio};
 }
 
 test('S1 letter projection, main entry, default locale and three aligned dictionaries', async () => {
@@ -150,7 +159,9 @@ test('S1 letter projection, main entry, default locale and three aligned diction
     }
   }
   assert.equal(p.evaluate('lang'),'en');
-  assert.equal(p.requests.length,1);
+  assert.equal(p.requests.length,2);
+  assert.equal(p.requests[1][0],'/api/voice');
+  assert.equal(p.requests[1][1].mode,'same-origin');
   assert.equal(p.requests[0][0],'./stats.json');
   assert.equal(p.requests[0][1].cache,'no-store');
   assert.equal(p.requests[0][1].mode,'same-origin');
@@ -297,4 +308,105 @@ test('metadata-only prompts and reviewed excerpt aliases use no demo content',as
   assert.match(scenes[9],/Exploration/);
   assert.match(scenes[10],/First.*Second.*Curious/);
   assert.match(scenes[11],/Keep going/);
+});
+
+const settleAudio=()=>new Promise(resolve=>setImmediate(resolve));
+const localConfig=(source,state='installed')=>({source,revision:'fixture',models:{[source]:{state}}});
+const synthesis=p=>p.requests.filter(([url])=>url==='/api/voice/speech').map(([,o])=>JSON.parse(o.body));
+
+test('both downloaded voices pre-render just one cue ahead and cancel on mute or re-review',async()=>{
+  for(const source of ['pokka-mini','neutts-mini-1']) {
+    const p=await player({config:localConfig(source), noBrowser:true});
+    p.click('start');
+    assert.equal(p.get('voiceConsentRow').hidden,true);
+    assert.deepEqual(synthesis(p),[]);
+    p.click('approve');
+    await settleAudio();
+    assert.equal(p.audio.length,1);
+    assert.equal(synthesis(p).length,2);
+    assert.equal(synthesis(p)[0].source,source);
+    assert.equal(synthesis(p)[0].consent,false);
+    const next=synthesis(p)[1].text;
+    p.evaluate('if (data.captions[0].length>1) cue(1); else jump(1,true)');
+    await settleAudio();
+    assert.equal(p.audio[0].stopped,true);
+    assert.equal(JSON.parse(p.audio[1].buffer.bytes).text,next);
+    assert.equal(synthesis(p).length,3);
+    p.click('sound');
+    assert.equal(p.audio[1].stopped,true);
+    assert.equal(p.evaluate('prepared'),null);
+    p.click('sound');
+    await settleAudio();
+    p.change('zh-TW');
+    await settleAudio();
+    assert.equal(synthesis(p).at(-1).language,'zh-TW');
+    p.click('privacy');
+    assert.equal(p.audio.at(-1).stopped,true);
+    assert.equal(p.evaluate('prepared'),null);
+    assert.equal(p.spoken.length,0);
+  }
+});
+
+test('remote speech needs a fresh preview opt-in and sees only translated, approved captions',async()=>{
+  const config={source:'custom',revision:'fixture',endpoint:'https://voice.example.org/v1/audio/speech'};
+  const p=await player({config});
+  p.click('start');
+  assert.equal(p.get('voiceConsentRow').hidden,false);
+  assert.match(p.get('voiceConsentLabel').textContent,/voice\.example\.org/);
+  assert.equal(p.get('voiceConsent').checked,false);
+  p.click('approve');
+  assert(p.spoken.length);
+  assert.deepEqual(synthesis(p),[]);
+  p.click('privacy');
+  for(const id of ['first','theme','quote1','portrait','nextWish','clientNames','topics']) p.hide(id);
+  p.get('voiceConsent').checked=true;
+  assert.deepEqual(synthesis(p),[]);
+  p.click('approve');
+  await settleAudio();
+  for(let i=0;i<12;i++) {
+    p.evaluate('jump('+i+',true)');
+    await settleAudio();
+    for(let j=1;j<p.evaluate('data.captions[index].length');j++) {
+      p.evaluate('cue('+j+')');
+      await settleAudio();
+    }
+  }
+  const sent=synthesis(p);
+  const expected=Array.from(p.evaluate('data.captions.flat()'));
+  assert.equal(p.audio.length,expected.length+1);
+  assert.deepEqual(p.audio.slice(1).map(a=>JSON.parse(a.buffer.bytes).text),expected);
+  assert(sent.length>=expected.length);
+  assert(sent.every(item=>item.source==='custom' && item.consent && item.language==='en'));
+  assert.doesNotMatch(JSON.stringify(sent), /how to test|Jan 2|Orchard|Apple blossoms|gardener|harvest|Codex|Testing|extra|unused|endpoint|secret/i);
+  assert.match(JSON.stringify(sent),/Lemon blossoms/);
+  p.evaluate('finish()');
+  p.click('again');
+  assert.equal(p.get('review').hidden,false);
+  assert.equal(p.get('voiceConsent').checked,false);
+  p.click('approve');
+  await settleAudio();
+  assert.equal(synthesis(p).length,sent.length);
+});
+
+test('missing, failed and interrupted voices recover without stale playback',async()=>{
+  const source='pokka-mini';
+  const p=await player({config:localConfig(source,'missing')});
+  p.click('start'); p.click('approve');
+  assert.equal(p.spoken.length,1);
+  assert.deepEqual(synthesis(p),[]);
+  const q=await player({config:localConfig(source),speech:async()=>({ok:false})});
+  q.click('start'); q.click('approve');
+  await settleAudio();
+  assert.deepEqual(q.spoken,[q.get('subtitle').textContent]);
+  assert.equal(q.evaluate('activeVoice'),null);
+  const late=Promise.withResolvers();
+  const r=await player({config:localConfig(source),speech:()=>late.promise});
+  r.click('start'); r.click('approve');
+  const signal=r.requests.at(-1)[1].signal;
+  r.click('toggle');
+  assert(signal.aborted);
+  late.resolve({ok:true,arrayBuffer:async()=>new ArrayBuffer(1)});
+  await settleAudio();
+  assert.equal(r.audio.length,0);
+  assert.equal(r.spoken.length,0);
 });

@@ -2,7 +2,8 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { serveRecap } from "./recap.js";
+import { createVoiceService } from "./voice.js";
+import { localRequest, serveRecap } from "./recap.js";
 import { askAi } from "./ai.js";
 import {
   detectLocalClis,
@@ -153,7 +154,7 @@ function readJsonFile<T>(filePath: string): T | null {
 // 安全返回 public/ 下的指定静态文件
 function servePublicFile(
   res: http.ServerResponse,
-  filename: "index.html" | "styles.css" | "app.js" | "i18n.js" | "poster.js",
+  filename: "index.html" | "styles.css" | "app.js" | "i18n.js" | "poster.js" | "voice.js",
   contentType: string
 ) {
   const fullPath = path.resolve(PUBLIC_DIR, filename);
@@ -225,10 +226,19 @@ function parseStringArray(val: unknown): string[] | undefined {
 
 const VALID_ROLES = new Set<RoleKey>(["writer", "mapper", "template", "image"]);
 
+const serveVoice = createVoiceService(PROJECT_ROOT, localRequest);
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const { pathname } = url;
 
+  if (pathname === "/api/voice" || pathname.startsWith("/api/voice/")) {
+    await serveVoice(req, res, pathname);
+    return;
+  }
+  if (req.method === "GET" && pathname === "/voice.js") {
+    servePublicFile(res, "voice.js", "application/javascript; charset=utf-8");
+    return;
+  }
   if (req.method === "GET" && (pathname === "/recap-demo.html" || pathname === "/stats.json")) {
     await serveRecap(req, res, PROJECT_ROOT, pathname);
     return;

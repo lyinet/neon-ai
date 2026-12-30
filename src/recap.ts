@@ -4,7 +4,7 @@ import path from "node:path";
 
 // The main server may listen beyond the loopback interface. Keep the recap
 // local and same-origin even in that configuration.
-function localRequest(req: IncomingMessage): boolean {
+export function localRequest(req: IncomingMessage): boolean {
   const host = req.headers.host || "";
   const remote = req.socket.remoteAddress || "";
   const site = req.headers["sec-fetch-site"];

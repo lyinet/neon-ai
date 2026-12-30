@@ -684,7 +684,7 @@
             <h3 class="card-title" data-i18n="settings.providersTitle">多模型 AI Provider 配置</h3>
             <p class="card-sub" data-i18n="settings.providersSub">四个角色可自由混搭 Neon AI Gateway、本机已登录 CLI（零配置）、火山方舟豆包、DeepSeek、OpenAI、Anthropic 或任意中转站；密钥以 0600 本地保存，绝不回传明文。</p>
           </div>
-          <button class="btn btn-primary" id="saveSettingsBtn" type="button" data-i18n="settings.saveAll">保存全部设置</button>
+          <button class="btn btn-primary" id="saveSettingsBtn" type="button" data-i18n="voice.saveProviders">Save provider settings</button>
         </div>
 
         <div class="cli-badge-row" id="localClisBar" data-i18n="settings.detectingClis">正在探测本机可用的零配置 AI CLI...</div>
@@ -713,6 +713,89 @@
           <span data-i18n="settings.enableIllustLabel">生成长信时默认调用「插画生图 AI」绘制 2 张专属插图（可随时在阅读工具栏手动点击「配图」）</span>
         </label>
       </div>
+
+      <form class="card" id="voiceSettings" autocomplete="off" aria-labelledby="voiceTitle">
+        <div class="toolbar">
+          <div>
+            <h3 class="card-title" id="voiceTitle" data-i18n="voice.title">Recap voice</h3>
+            <p class="card-sub" data-i18n="voice.intro">Choose one narrator. Unavailable voices fall back to local browser speech.</p>
+          </div>
+          <button class="btn btn-primary" id="voiceSave" type="submit" data-i18n="voice.save">Save voice</button>
+        </div>
+        <fieldset id="voiceOptions" disabled>
+          <label class="check-row">
+            <input type="radio" name="voiceSource" value="browser" checked />
+            <span data-i18n="voice.browser">Local browser speech</span>
+          </label>
+          <div class="voice-grid">
+          <div class="voice-model" data-model="pokka-mini">
+            <label class="check-row">
+              <input type="radio" name="voiceSource" value="pokka-mini" />
+              <strong>Pokka Mini</strong>
+            </label>
+            <span class="card-sub">162 MB · Apache 2.0</span>
+            <progress max="100" value="0" aria-label="Pokka Mini"></progress>
+            <div class="voice-status">
+              <span role="status" data-state></span>
+              <button type="button" class="btn btn-sm" data-download data-i18n="voice.download">Download</button>
+            </div>
+            <details>
+              <summary data-i18n="voice.repository">Model source</summary>
+              <label for="repo-pokka-mini" data-i18n="voice.repoHint">Optional Hugging Face repository ID</label>
+              <input id="repo-pokka-mini" placeholder="owner/model" maxlength="160" spellcheck="false" autocomplete="off" />
+            </details>
+          </div>
+          <div class="voice-model" data-model="neutts-mini-1">
+            <label class="check-row">
+              <input type="radio" name="voiceSource" value="neutts-mini-1" />
+              <strong>NeuTTS Mini 1</strong>
+            </label>
+            <span class="card-sub">81 MB</span>
+            <progress max="100" value="0" aria-label="NeuTTS Mini 1"></progress>
+            <div class="voice-status">
+              <span role="status" data-state></span>
+              <button type="button" class="btn btn-sm" data-download data-i18n="voice.download">Download</button>
+            </div>
+            <details>
+              <summary data-i18n="voice.repository">Model source</summary>
+              <label for="repo-neutts-mini-1" data-i18n="voice.repoHint">Optional Hugging Face repository ID</label>
+              <input id="repo-neutts-mini-1" placeholder="owner/model" maxlength="160" spellcheck="false" autocomplete="off" />
+            </details>
+          </div>
+          </div>
+          <p class="card-sub" data-i18n="voice.runtime"></p>
+          <div class="voice-custom">
+            <label class="check-row">
+              <input type="radio" name="voiceSource" value="custom" />
+              <strong data-i18n="voice.custom">Custom TTS · OpenAI compatible</strong>
+            </label>
+            <div class="voice-grid">
+              <div>
+                <label for="voiceName" data-i18n="voice.name">Name</label>
+                <input id="voiceName" maxlength="80" />
+              </div>
+              <div>
+                <label for="voiceEndpoint" data-i18n="voice.endpoint">Endpoint</label>
+                <input type="url" id="voiceEndpoint" maxlength="512" spellcheck="false" placeholder="https://api.example.org/v1/audio/speech" />
+              </div>
+              <div>
+                <label for="voiceSecret" data-i18n="voice.secret">API key · stored on this device only</label>
+                <input id="voiceSecret" type="password" autocomplete="new-password" maxlength="4096" />
+                <label class="check-row" id="voiceClearRow" hidden>
+                  <input type="checkbox" id="voiceClear" />
+                  <span data-i18n="voice.clear">Remove saved key</span>
+                </label>
+              </div>
+              <div>
+                <label for="voiceId" data-i18n="voice.voiceId">Voice ID</label>
+                <input id="voiceId" maxlength="128" spellcheck="false" placeholder="alloy" />
+              </div>
+            </div>
+          </div>
+        </fieldset>
+        <p class="card-sub" data-i18n="voice.privacy"></p>
+        <div id="voiceFeedback" role="status" aria-live="polite"></div>
+      </form>
 
       <details class="dev-panel" id="devPanel">
         <summary>
@@ -827,6 +910,7 @@
   <div class="toast" id="toast"></div>
   <script src="/i18n.js"></script>
   <script src="/poster.js"></script>
+  <script src="/voice.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

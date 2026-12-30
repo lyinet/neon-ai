@@ -956,6 +956,40 @@
     "nav.langSwitchAria": "切換介面語言"
   });
 
+  var voiceText = {
+    saveProviders: ["Save provider settings", "保存模型服务设置", "儲存模型服務設定"],
+    title: ["Recap voice", "回顾语音模型", "回顧語音模型"],
+    intro: ["Choose one narrator. If unavailable, playback uses a local browser voice or captions.", "选择一个播报音源。不可用时自动改用浏览器本地语音或字幕。", "選擇一個播報音源。無法使用時自動改用瀏覽器本機語音或字幕。"],
+    save: ["Save voice", "保存语音设置", "儲存語音設定"],
+    browser: ["Local browser speech", "浏览器本地语音", "瀏覽器本機語音"],
+    download: ["Download", "下载", "下載"],
+    retry: ["Retry", "重试", "重試"],
+    repository: ["Model source", "模型来源", "模型來源"],
+    repoHint: ["Hugging Face repository ID · leave blank for an exact name search", "Hugging Face 仓库 ID · 留空按模型名精确查找", "Hugging Face 儲存庫 ID · 留空依模型名稱精確查詢"],
+    missing: ["Not downloaded", "未下载", "未下載"],
+    downloading: ["Downloading", "下载中", "下載中"],
+    installed: ["Downloaded", "已下载", "已下載"],
+    failed: ["Download failed. Check the repository and format.", "下载失败，请核对仓库和格式。", "下載失敗，請核對儲存庫和格式。"],
+    unknown: ["No unique match. Enter a trusted repository ID.", "未找到唯一匹配项，请填写可信仓库 ID。", "找不到唯一符合的項目，請填寫可信的儲存庫 ID。"],
+    runtime: ["Downloads use Hugging Face. Offline playback requires a compatible Piper or Transformers export and the matching Python runtime.", "从 Hugging Face 下载。离线播放需兼容 Piper 或 Transformers 的模型包及相应 Python 运行环境。", "從 Hugging Face 下載。離線播放需要相容 Piper 或 Transformers 的模型套件及對應的 Python 執行環境。"],
+    custom: ["Custom TTS · OpenAI compatible", "第三方自定义 TTS · 兼容 OpenAI", "第三方自訂 TTS · 相容 OpenAI"],
+    name: ["Name", "名称", "名稱"],
+    endpoint: ["Endpoint · HTTPS or localhost", "接口地址 · HTTPS 或本机地址", "介面網址 · HTTPS 或本機位址"],
+    secret: ["API key · stored on this device only", "密钥 · 仅保存在本机", "金鑰 · 僅儲存在本機"],
+    savedKey: ["Saved · leave blank to keep", "已保存 · 留空保留", "已儲存 · 留空保留"],
+    clear: ["Remove saved key", "删除已保存的密钥", "刪除已儲存的金鑰"],
+    voiceId: ["Voice ID", "音色 ID", "音色 ID"],
+    privacy: ["Local models work offline after download. If you choose a third party and confirm in the preview, the service receives narration text and the key for authentication. Audio stays in memory.", "本地模型下载后可离线播报。选择第三方并在预览中确认后，旁白文本和用于认证的密钥会发往该服务。音频只保留在内存中。", "本機模型下載後可離線播報。選擇第三方並在預覽中確認後，旁白文字和用於驗證的金鑰會傳送給該服務。音訊只保留在記憶體中。"],
+    saved: ["Voice saved. Reopen Year in AI to use it.", "语音设置已保存，重新打开回顾即可使用。", "語音設定已儲存，重新開啟回顧即可使用。"],
+    error: ["Could not save. Check the fields. If the endpoint changed, replace or remove the saved key.", "保存失败，请核对填写内容。更换地址时请重新输入或删除原密钥。", "儲存失敗，請核對欄位。變更網址時請重新輸入或刪除原金鑰。"],
+    unavailable: ["Voice settings unavailable. Reload the local app to retry.", "语音设置不可用，请刷新本机应用重试。", "語音設定無法使用，請重新整理本機應用程式再試。"]
+  };
+  Object.keys(voiceText).forEach(function (key) {
+    ["en", "zh", "zh-TW"].forEach(function (lang, index) {
+      DICT[lang]["voice." + key] = voiceText[key][index];
+    });
+  });
+
   function normalizeLang(raw) {
     if (!raw) return null;
     var s = String(raw).trim().toLowerCase();

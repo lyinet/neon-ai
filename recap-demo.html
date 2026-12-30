@@ -101,6 +101,8 @@ header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-
 }
 #review h2 { font: 500 30px/1.2 var(--serif); padding: 12px 0; }
 #reviewSource { font: 14px var(--mono); color: var(--cyan); letter-spacing: .045em; }
+#voiceConsentRow { flex-shrink: 0; overflow-wrap: anywhere; }
+#voiceConsentRow[hidden] { display: none; }
 #reviewHint { font-size: 16px; line-height: 1.45; color: #c8dbe3; }
 #reviewList { overflow: auto; margin: 18px 0; overscroll-behavior: contain; scrollbar-color: #356276 transparent; }
 .reviewRow { display: flex; gap: 14px; align-items: center; padding: 13px 6px; cursor: pointer; border-top: 1px solid var(--line); }
@@ -206,6 +208,10 @@ header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-
       <p id="reviewSource"></p>
       <h2 id="reviewTitle" tabindex="-1"></h2>
       <p id="reviewHint"></p>
+      <label id="voiceConsentRow" class="reviewRow" hidden>
+        <input id="voiceConsent" type="checkbox" />
+        <span id="voiceConsentLabel"></span>
+      </label>
       <div id="reviewList"></div>
       <div class="reviewActions">
         <button id="back"></button>
@@ -224,7 +230,7 @@ header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-
 'use strict';
 
 // The player accepts only the S1 summary and reviewed letter extracts.
-// Never request chat records, a dossier, a full letter or a provider.
+// The voice service receives approved caption text only, never a stats object.
 const $ = id => document.getElementById(id);
 const W = 450, H = 800, TAU = Math.PI * 2;
 const sum = xs => xs.reduce((a, b) => a + b, 0);
@@ -360,7 +366,7 @@ const copy = {
   loaded: ['Local stats.json  ·  {zone}', '本地 stats.json  ·  {zone}', '本機 stats.json  ·  {zone}'],
   pick: ['Choose stats.json', '选择 stats.json', '選取 stats.json'],
   review: ['Privacy preview', '脱敏预览', '隱私預覽'],
-  reviewHint: ['Only checked items appear in the film, local narration and poster. Uncheck anything you want to hide.', '仅勾选的内容会出现在画面、本地旁白和海报中。取消勾选即可隐藏。', '只有勾選的內容會出現在畫面、本機旁白和海報中。取消勾選即可隱藏。'],
+  reviewHint: ['Only checked items appear in the film, narration and poster. Uncheck anything you want to hide.', '仅勾选的内容会出现在画面、旁白和海报中。取消勾选即可隐藏。', '只有勾選的內容會出現在畫面、旁白和海報中。取消勾選即可隱藏。'],
   back: ['Back to cover', '返回封面', '返回封面'],
   hidden: ['Hidden', '已隐藏', '已隱藏'],
   none: ['No excerpts to preview.', '没有需要预览的摘录。', '沒有需要預覽的摘錄。'],
@@ -401,6 +407,8 @@ const copy = {
   end: ['A look ahead', '展望明年', '展望明年'],
   mute: ['Mute narration','关闭旁白','關閉旁白'],
   speak: ['Enable narration','开启旁白','開啟旁白'],
+  consent: ['Send narration text to {host} for this playback. Leave unchecked for local browser speech.', '本次允许向 {host} 发送旁白文本。不勾选则使用浏览器本地语音。', '本次允許向 {host} 傳送旁白文字。未勾選則使用瀏覽器本機語音。'],
+  fallback: ['Voice unavailable. Using local browser speech.', '所选音源不可用，已切换到浏览器本地语音。', '所選音源無法使用，已切換至瀏覽器本機語音。'],
   unavailable: ['No local voice for this language. Captions are on.', '未找到该语言的本地语音，已保留字幕。','找不到此語言的本機語音，已保留字幕。'],
   play: ['Play','播放','播放'],
   pause: ['Pause','暂停','暫停'],
@@ -1526,8 +1534,81 @@ function notice(message) {
   noticeTimer=setTimeout(()=>$('notice').hidden=true,3000);
 }
 
-// Local voices only. A missing engine, failed utterance or stuck browser
-// callback must never prevent the subtitle timeline from completing.
+// The approved, translated captions are the only input to either renderer.
+let voiceConfig=null, activeVoice=null, audioContext=null, prepared=null;
+async function loadVoice() {
+  voiceConfig=null;
+  if(location.protocol==='file:') return;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),2500);
+  try {
+    const res=await fetch('/api/voice',{mode:'same-origin',credentials:'omit',cache:'no-store',
+      redirect:'error',signal:controller.signal});
+    if(!res.ok) return;
+    const config=await res.json();
+    const {source,revision}=config;
+    if(source==='custom') voiceConfig={source,revision,host:new URL(config.endpoint).host};
+    else if(['pokka-mini','neutts-mini-1'].includes(source) && config.models[source]?.state==='installed')
+      voiceConfig={source,revision};
+  } catch { /* Standalone demo or a server without the optional voice service. */ }
+  finally { clearTimeout(timer); }
+}
+function clearPrepared() {
+  prepared?.controller.abort();
+  prepared=null;
+}
+function prepare(text) {
+  if(prepared?.text===text) return prepared;
+  clearPrepared();
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),12000);
+  const {source,revision}=activeVoice;
+  const promise=fetch('/api/voice/speech',{
+    method:'POST',mode:'same-origin',credentials:'omit',cache:'no-store',redirect:'error',
+    signal:controller.signal,headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({source,revision,language:lang,text,consent:source==='custom'})
+  }).then(async res=>{
+    if(!res.ok) return null;
+    return audioContext.decodeAudioData(await res.arrayBuffer());
+  }).catch(()=>null).finally(()=>clearTimeout(timer));
+  prepared={text,controller,promise};
+  return prepared;
+}
+async function playAudio(text) {
+  const pending={};
+  utterance=pending;
+  lastAccent=null;
+  speechLimit=performance.now()+13000;
+  try {
+    const AudioEngine=window.AudioContext || window.webkitAudioContext;
+    audioContext ??= new AudioEngine();
+    if(audioContext.state==='suspended') await audioContext.resume();
+    if(utterance!==pending) return;
+    const clip=await prepare(text).promise;
+    if(utterance!==pending) return;
+    prepared=null;
+    if(!clip || !Number.isFinite(clip.duration) || clip.duration<=0) throw Error();
+    const node=audioContext.createBufferSource();
+    node.buffer=clip;
+    node.connect(audioContext.destination);
+    node.onended=()=>{ node.disconnect(); if(utterance===node) utterance=null; };
+    node.start();
+    utterance=node;
+    lastAccent=orbTime;
+    speechLimit=performance.now()+Math.min(30000,clip.duration*1000+500);
+    // One cue ahead, in memory only. Never queue the full recap.
+    const nextText=data.captions[index][currentCue+1] ?? data.captions[index+1]?.[0];
+    if(nextText) prepare(nextText);
+  } catch {
+    if(utterance!==pending) return;
+    utterance=null;
+    clearPrepared();
+    activeVoice=null;
+    soundIcon();
+    notice(t(localVoice()?'fallback':'unavailable'));
+    speakCue();
+  }
+}
 const synth=window.speechSynthesis;
 let narration=true, utterance=null, speechLimit=0;
 let orbTime=0, lastAccent=null, voiceLevel=0, ripplePhase=0;
@@ -1546,26 +1627,37 @@ function advanceOrb(dt) {
 }
 function localVoice() {
   if (!synth || !window.SpeechSynthesisUtterance) return null;
-  const voices=synth.getVoices().filter(v=>v.localService===true);
+  let voices;
+  try { voices=synth.getVoices().filter(v=>v.localService===true); }
+  catch { return null; }
   const code=lang==='en'?'en-US':lang;
   const match=v=>v.lang.replace('_','-').toLowerCase();
   return voices.find(v=>match(v)===code.toLowerCase()) ||
     voices.find(v=>match(v).split('-')[0]===code.slice(0,2)) || null;
 }
 function soundIcon() {
-  const available=localVoice(), on=narration && available;
+  const available=activeVoice || localVoice(), on=narration && available;
   button('sound',on?'speak':'mute',available?(on?'mute':'speak'):'unavailable');
   $('sound').setAttribute('aria-pressed',String(Boolean(on)));
 }
-function stopVoice() {
-  if (!utterance) return;
-  utterance.onstart=utterance.onboundary=utterance.onend=utterance.onerror=null;
+function stopVoice(keepPrepared=false) {
+  if(keepPrepared!==true) clearPrepared();
+  const item=utterance;
   utterance=null;
-  synth.cancel();
+  if(!item) return;
+  if(item.stop) {
+    item.onended=null;
+    item.stop();
+    item.disconnect();
+  } else if(item.voice) {
+    item.onstart=item.onboundary=item.onend=item.onerror=null;
+    synth.cancel();
+  }
 }
 function speakCue() {
-  stopVoice();
-  if(!playing || !narration || currentCue<0) return;
+  stopVoice(true);
+  if(!playing || !narration || currentCue<0) { clearPrepared(); return; }
+  if(activeVoice) return playAudio(data.captions[index][currentCue]);
   const voice=localVoice();
   if(!voice) return;
   try {
@@ -1798,7 +1890,7 @@ function requestFrame() {
 }
 function jump(target,autoplay=playing) {
   if (!approved) return;
-  stopVoice();
+  stopVoice(true);
   cover=false;
   ended=false;
   playing=autoplay;
@@ -1811,7 +1903,7 @@ function jump(target,autoplay=playing) {
   requestFrame();
 }
 function start() {
-  if (!approved) return openReview();
+  if (!approved || (ended && activeVoice?.source==='custom')) return openReview();
   jump(0,true);
   $('toggle').focus({preventScroll:true});
 }
@@ -1900,6 +1992,7 @@ function savePoster() {
 function openReview() {
   if (source==='loading' || !$('review').hidden) return;
   stopVoice();
+  activeVoice=null;
   playing=ended=approved=false;
   cover=true;
   touch=null;
@@ -1916,6 +2009,9 @@ function openReview() {
   $('reviewSource').textContent=yearOfRecap()+'   /   '+sourceLabel();
   $('reviewTitle').textContent=t('review');
   $('reviewHint').textContent=t('reviewHint');
+  $('voiceConsent').checked=false;
+  $('voiceConsentRow').hidden=voiceConfig?.source!=='custom';
+  $('voiceConsentLabel').textContent=voiceConfig?.host ? t('consent',{host:voiceConfig.host}) : '';
   $('back').textContent=t('back');
   button('approve','play','start',t('start'));
   const list=$('reviewList');
@@ -1966,6 +2062,7 @@ function closeReview(play) {
   $('reviewList').replaceChildren();
   approved=play;
   if(play) {
+    activeVoice=voiceConfig?.source==='custom' && !$('voiceConsent').checked ? null : voiceConfig;
     translate();
     start();
   } else $('start').focus({preventScroll:true});
@@ -2002,6 +2099,7 @@ async function loadStats(file) {
     source='invalid';
   } finally {
     clearTimeout(timeout);
+    await loadVoice();
     translate();
     showShot(0,false);
     paint(0);
@@ -2051,13 +2149,14 @@ $('locale').onchange=()=>{
     try { history.replaceState(null,'','?lang='+lang); } catch { /* Restricted history. */ }
   }
   $('notice').hidden=true;
+  stopVoice();
   translate();
   showShot(index,false);
   if(!cover && !ended) cue(Math.min(currentCue,data.captions[index].length-1));
   paint(0);
 };
 $('sound').onclick=()=>{
-  if(!localVoice()) return notice(t('unavailable'));
+  if(!activeVoice && !localVoice()) return notice(t('unavailable'));
   narration=!narration;
   soundIcon();
   speakCue();
@@ -2084,7 +2183,8 @@ document.addEventListener('keydown',event=>{
   if(!$('review').hidden) {
     if(event.key==='Escape') closeReview(false);
     if(event.key==='Tab') {
-      const first=$('reviewList').querySelector('input') || $('back'), final=$('approve');
+      const first=$('voiceConsentRow').hidden ? ($('reviewList').querySelector('input') || $('back')) : $('voiceConsent');
+      const final=$('approve');
       if(event.shiftKey && [first,$('reviewTitle')].includes(document.activeElement)) { event.preventDefault(); final.focus(); }
       else if(!event.shiftKey && document.activeElement===final) { event.preventDefault(); first.focus(); }
     }
@@ -2124,7 +2224,7 @@ document.addEventListener('visibilitychange',()=>{
   previousTime=null;
   requestFrame();
 });
-window.addEventListener('pagehide',stopVoice);
+window.addEventListener('pagehide',()=>{ stopVoice(); if(playing) toggle(); });
 reduced.addEventListener('change',()=>{
   showShot(index,false);
   paint(0);
