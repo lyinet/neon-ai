@@ -2,6 +2,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { serveRecap } from "./recap.js";
 import { askAi } from "./ai.js";
 import {
   detectLocalClis,
@@ -227,6 +228,11 @@ const VALID_ROLES = new Set<RoleKey>(["writer", "mapper", "template", "image"]);
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const { pathname } = url;
+
+  if (req.method === "GET" && (pathname === "/recap-demo.html" || pathname === "/stats.json")) {
+    await serveRecap(req, res, PROJECT_ROOT, pathname);
+    return;
+  }
 
   // 1. 静态页面与前端资源（严格限定 public/）
   if (req.method === "GET" && pathname === "/") {

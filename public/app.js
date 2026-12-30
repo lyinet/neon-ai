@@ -2,7 +2,9 @@
 
 const I18N = window.LetterI18n;
 const t = (key, vars) => (I18N ? I18N.t(key, vars) : key);
-const uiLang = () => (I18N ? I18N.getLang() : "zh");
+const uiLocale = () => I18N ? I18N.getLang() : "en";
+// The existing letter API accepts two writing languages.
+const uiLang = () => uiLocale() === "zh-TW" ? "zh" : uiLocale();
 const isEnUi = () => uiLang() === "en";
 const getTplMeta = (tpl) =>
   I18N && tpl
@@ -546,17 +548,18 @@ document.addEventListener("keydown", (e) => {
 const WELCOME_SEEN_KEY = "year_letter_welcome_seen";
 
 function syncLangButtons(lang) {
-  const cur = lang || uiLang();
+  const cur = lang || uiLocale();
+  if ($("recapBtn")) $("recapBtn").href = "/recap-demo.html?lang=" + encodeURIComponent(cur);
   document.querySelectorAll("#langSwitch .lang-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.lang === cur);
   });
-  if ($("welcomeLangZh")) $("welcomeLangZh").classList.toggle("active", cur === "zh");
+  if ($("welcomeLangZh")) $("welcomeLangZh").classList.toggle("active", cur !== "en");
   if ($("welcomeLangEn")) $("welcomeLangEn").classList.toggle("active", cur === "en");
 }
 
 function openWelcome() {
   if (!$("welcomeOverlay")) return;
-  syncLangButtons(uiLang());
+  syncLangButtons(uiLocale());
   if ($("welcomeDontShowCheck")) {
     $("welcomeDontShowCheck").checked = Boolean(localStorage.getItem(WELCOME_SEEN_KEY)) || true;
   }
@@ -581,7 +584,7 @@ if ($("langSwitch")) {
   $("langSwitch").addEventListener("click", (e) => {
     const btn = e.target.closest(".lang-btn");
     if (!btn || !I18N) return;
-    if (btn.dataset.lang === uiLang()) return;
+    if (btn.dataset.lang === uiLocale()) return;
     I18N.setLang(btn.dataset.lang);
     showToast(t("toast.langSwitched"));
   });
@@ -2531,6 +2534,7 @@ function renderPortraitUI() {
 // 语言切换全局响应：无缝重绘全站动态区块并智能联动双语定论信与信纸
 function syncDynamicLanguage(lang) {
   syncLangButtons(lang);
+  if (lang === "zh-TW") lang = "zh";
   if ($("chatPrompt")) {
     const zhDefault = "你好！请用一句简短的中文介绍一下你自己。";
     const enDefault = "Hello! Please introduce yourself in one short sentence.";

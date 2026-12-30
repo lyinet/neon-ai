@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>2026 岁末来信 · 私人手札工坊</title>
+  <title>2026 Year-End Letter · Private Stationery Workshop</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23a8422b'/%3E%3Crect x='4' y='4' width='24' height='24' rx='5' fill='none' stroke='%23fff8ee' stroke-opacity='.55' stroke-width='1.2'/%3E%3Cpath d='M9 12.5 16 17.5 23 12.5M9 11h14a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 23 21H9a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 9 11Z' fill='none' stroke='%23fffaf2' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/styles.css" />
   <style id="dynamicTemplateStyle"></style>
@@ -115,12 +115,12 @@
 
       <div style="font-size:12px;font-weight:600;color:var(--muted);text-align:center;margin-bottom:10px;letter-spacing:.4px;" data-i18n="welcome.langHeading">选择语言与首选信纸风格</div>
       <div class="welcome-lang-grid">
-        <button class="welcome-lang-card zh-card active" id="welcomeLangZh" data-lang="zh" type="button">
+        <button class="welcome-lang-card zh-card" id="welcomeLangZh" data-lang="zh" type="button">
           <span class="welcome-lang-seal">中</span>
           <div class="welcome-lang-sample" data-i18n="welcome.langZhTitle">简体中文</div>
           <div class="welcome-lang-desc" data-i18n="welcome.langZhDesc">国风宣纸笺 · 经典方格稿纸 · 素雅横线 · 手写墨笺</div>
         </button>
-        <button class="welcome-lang-card en-card" id="welcomeLangEn" data-lang="en" type="button">
+        <button class="welcome-lang-card en-card active" id="welcomeLangEn" data-lang="en" type="button">
           <span class="welcome-lang-seal">EN</span>
           <div class="welcome-lang-sample" data-i18n="welcome.langEnTitle">English</div>
           <div class="welcome-lang-desc" data-i18n="welcome.langEnDesc">Aged Parchment · Vintage Kraft · Tailored Linen</div>
@@ -203,9 +203,14 @@
       </nav>
 
       <div class="nav-actions">
+        <a id="recapBtn" class="icon-pill-btn" href="/recap-demo.html">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
+          <span data-i18n="nav.recap">Year in AI</span>
+        </a>
         <div class="lang-switch" id="langSwitch" role="group" data-i18n-aria="nav.langSwitchAria">
-          <button class="lang-btn active" data-lang="zh" type="button">中</button>
-          <button class="lang-btn" data-lang="en" type="button">EN</button>
+          <button class="lang-btn" data-lang="zh" type="button">简</button>
+          <button class="lang-btn" data-lang="zh-TW" type="button">繁</button>
+          <button class="lang-btn active" data-lang="en" type="button">EN</button>
         </div>
         <button class="icon-pill-btn" id="openWelcomeBtn" type="button" data-i18n-title="nav.guideTitle">
           <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>

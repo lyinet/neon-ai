@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Neon · Your year in AI</title>
 <style>
 :root {
@@ -91,14 +91,34 @@ header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-
 .ink { text-shadow: 0 1px 6px #000, 0 0 22px #031321; }
 .rule { position: absolute; height: 1px; background: linear-gradient(90deg, #86dde563, #c3f6ff11); }
 #launch, #outro { position: absolute; left: 0; right: 0; text-align: center; }
-#launch { top: 632px; }
+#launch { top: 594px; }
+#source { font-size: 15px; line-height: 1.4; color: #c4dce5; margin: 11px 30px 0; }
+#pick { color: var(--cyan); padding: 10px 16px; font-size: 15px; }
+#duration { font-size: 13px; letter-spacing: .065em; color: var(--mist); margin-top: 14px; }
+#review {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  padding: 30px 26px 28px; background: radial-gradient(circle at top left, #0b3042, #040e17 48%);
+}
+#review h2 { font: 500 30px/1.2 var(--serif); padding: 12px 0; }
+#reviewSource { font: 14px var(--mono); color: var(--cyan); letter-spacing: .045em; }
+#reviewHint { font-size: 16px; line-height: 1.45; color: #c8dbe3; }
+#reviewList { overflow: auto; margin: 18px 0; overscroll-behavior: contain; scrollbar-color: #356276 transparent; }
+.reviewRow { display: flex; gap: 14px; align-items: center; padding: 13px 6px; cursor: pointer; border-top: 1px solid var(--line); }
+.reviewRow input { width: 22px; height: 22px; flex: none; accent-color: var(--cyan); }
+.reviewRow span { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.reviewRow strong { display: block; font-weight: 500; font-size: 14px; color: var(--cyan); margin-bottom: 3px; }
+.reviewRow:focus-within { background: #93e5ff12; }
+.reviewRow:has(input:not(:checked)) span { color: var(--mist); }
+.reviewActions { margin-top: auto; display: flex; gap: 16px; align-items: center; justify-content: space-between; }
+#approve { margin: 0; }
+#back { color: var(--mist); padding: 12px 4px; }
+.clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .action {
   margin: auto; min-width: 222px; padding: 0 30px; height: 56px; gap: 12px;
   background: var(--cyan); color: #02141c; font-size: 18px; font-weight: 600; border-radius: 40px;
   box-shadow: 0 0 36px #24d8ff26;
 }
 .action svg { width: 19px; height: 19px; stroke-width: 2; }
-#duration { margin-top: 21px; font-size: 13px; letter-spacing: .065em; color: var(--mist); }
 #narration { position: absolute; top: 609px; height: 82px; left: 84px; right: 27px; display: flex; align-items: center; }
 #subtitle { font-size: 17px; color: #f0f8fa; line-height: 1.39; text-wrap: pretty; }
 #subtitle:lang(zh) { letter-spacing: .025em; line-height: 1.5; }
@@ -144,6 +164,7 @@ header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-
           NEON<span id="sample"></span>
         </div>
         <div class="tools">
+          <button class="round" id="privacy" hidden></button>
           <button class="round" id="sound"></button>
           <label class="locale">
             <span id="language"></span>
@@ -157,8 +178,11 @@ header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-
         </div>
       </header>
       <div id="launch">
-        <button id="start" class="action"></button>
+        <button id="start" class="action" disabled aria-haspopup="dialog"></button>
         <p id="duration"></p>
+        <p id="source" role="status"></p>
+        <button id="pick" disabled></button>
+        <input type="file" id="statsFile" accept="application/json,.json" hidden>
       </div>
       <div id="player" hidden>
         <div id="narration"><p id="subtitle" aria-live="off"></p></div>
@@ -178,6 +202,16 @@ header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-
         <button id="save" class="action"></button>
       </div>
     </div>
+    <div id="review" role="dialog" aria-modal="true" aria-labelledby="reviewTitle" aria-describedby="reviewHint" hidden>
+      <p id="reviewSource"></p>
+      <h2 id="reviewTitle" tabindex="-1"></h2>
+      <p id="reviewHint"></p>
+      <div id="reviewList"></div>
+      <div class="reviewActions">
+        <button id="back"></button>
+        <button id="approve" class="action"></button>
+      </div>
+    </div>
     <div id="menu" role="dialog" aria-modal="true" aria-labelledby="indexTitle" hidden>
       <h2 id="indexTitle"></h2>
       <button id="close" class="round"></button>
@@ -189,8 +223,8 @@ header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-
 <script>
 'use strict';
 
-// The only input is this fictional, already masked example. Never open a corpus,
-// a generated letter or a provider here. The real dossier has no hourly totals.
+// The player accepts only the S1 summary and reviewed letter extracts.
+// Never request chat records, a dossier, a full letter or a provider.
 const $ = id => document.getElementById(id);
 const W = 450, H = 800, TAU = Math.PI * 2;
 const sum = xs => xs.reduce((a, b) => a + b, 0);
@@ -206,8 +240,9 @@ function random(seed) {
   };
 }
 
+const charactersPerBook = 80000;
 const example = {
-  year: 2026, name: 'Mira', characters: 960000, perBook: 80000,
+  year: 2026, name: 'Mira', characters: 960000,
   clients: [
     { name: 'Claude Code', count: 5616 }, { name: 'Codex', count: 3120 },
     { name: 'Gemini CLI', count: 2496 }, { name: 'Cursor', count: 1248 }
@@ -244,10 +279,12 @@ function analyze(input) {
     perDay: Math.round(total / active), month, high: monthly[month],
     lift: Math.round((monthly[month] * monthly.length / total - 1) * 100),
     hour: peak(hourly), night, nightShare: Math.round(100 * sum(hourly.filter((_,i) => night(i))) / total),
-    books: input.characters / input.perBook
+    books: input.characters / charactersPerBook
   };
 }
-const stats = analyze(example);
+const demoStats = analyze(example);
+let report = null, stats = demoStats, source = 'loading', approved = false;
+const hiddenItems = new Set();
 const languages = ['en', 'zh-CN', 'zh-TW'];
 const preference = 'neon.recap-demo.language';
 let lang = 'en';
@@ -255,6 +292,9 @@ try {
   const saved = localStorage.getItem(preference);
   if (languages.includes(saved)) lang = saved;
 } catch { /* File previews can have storage disabled. */ }
+const requested = new URLSearchParams(location.search).get('lang');
+if (requested === 'zh') lang = 'zh-CN';
+else if (languages.includes(requested)) lang = requested;
 
 // All triples use the same order as languages. Translated prose belongs to the
 // demo fixture, separate from the controls and the calculations.
@@ -311,7 +351,54 @@ const copy = {
   language: ['Language','语言','語言'],
   short: ['EN','简中','繁中'],
   start: ['Play my recap','播放年度回顾','播放年度回顧'],
-  duration: ['{count} chapters   ·   {time}   ·   Fictional data', '{count} 幕  ·  {time}  ·  虚拟数据与信件', '{count} 幕  ·  {time}  ·  虛構資料與信件'],
+  duration: ['{count} chapters   ·   {time}', '{count} 幕  ·  {time}', '{count} 幕  ·  {time}'],
+  local: ['LOCAL', '本地', '本機'],
+  loading: ['Looking for stats.json…', '正在查找 stats.json…', '正在尋找 stats.json…'],
+  missing: ['No stats.json found. Showing fictional data.', '未找到 stats.json，当前为虚拟演示。', '找不到 stats.json，目前為虛構示範。'],
+  offline: ['Fictional data. Choose stats.json to see your year.', '当前为虚拟演示。选择 stats.json 查看你的回顾。', '目前為虛構示範。選取 stats.json 查看你的回顧。'],
+  invalid: ['Could not read stats.json. Showing fictional data.', '无法读取 stats.json，当前为虚拟演示。', '無法讀取 stats.json，目前為虛構示範。'],
+  loaded: ['Local stats.json  ·  {zone}', '本地 stats.json  ·  {zone}', '本機 stats.json  ·  {zone}'],
+  pick: ['Choose stats.json', '选择 stats.json', '選取 stats.json'],
+  review: ['Privacy preview', '脱敏预览', '隱私預覽'],
+  reviewHint: ['Only checked items appear in the film, local narration and poster. Uncheck anything you want to hide.', '仅勾选的内容会出现在画面、本地旁白和海报中。取消勾选即可隐藏。', '只有勾選的內容會出現在畫面、本機旁白和海報中。取消勾選即可隱藏。'],
+  back: ['Back to cover', '返回封面', '返回封面'],
+  hidden: ['Hidden', '已隐藏', '已隱藏'],
+  none: ['No excerpts to preview.', '没有需要预览的摘录。', '沒有需要預覽的摘錄。'],
+  noData: ['No data for this chapter', '本幕暂无数据', '本幕暫無資料'],
+  noLetter: ['No letter excerpt available', '暂无信件摘录', '暫無信件摘錄'],
+  noQuestion: ['No excerpt available', '暂无提问摘录', '暫無提問摘錄'],
+  clientNames: ['Client names', '客户端名称', '用戶端名稱'],
+  theme: ['Theme of the year', '年度主题', '年度主題'],
+  sentence: ['Theme in your letter', '主题解读', '主題解讀'],
+  quote1: ['First quote', '信件金句一', '信件金句一'],
+  quote2: ['Second quote', '信件金句二', '信件金句二'],
+  comment: ['From your portrait', '画像评语', '畫像評語'],
+  nextWish: ['Next year’s wish', '明年寄语', '明年寄語'],
+  others: ['Others', '其他', '其他'],
+  alias: ['Client {n}', '客户端 {n}', '用戶端 {n}'],
+  conversations: ['{n} conversations', '{n} 次对话', '{n} 次對話'],
+  estimated: ['About {n} conversations', '约 {n} 次对话（估算）', '約 {n} 次對話（估計）'],
+  totalSummary: ['{messages} messages, including {turns} from you.', '共 {messages} 条消息，你发出了 {turns} 条。', '共 {messages} 則訊息，你發出了 {turns} 則。'],
+  turns: ['messages from you', '条用户消息', '則使用者訊息'],
+  byClient: ['Messages by client', '各客户端消息占比', '各用戶端訊息佔比'],
+  topicSummary: ['You mentioned {term} in {mentions} messages.', '你在 {mentions} 条消息中提到了「{term}」。', '你在 {mentions} 則訊息中提到了「{term}」。'],
+  clientShare: ['{lead} accounted for {share} of all messages.', '{lead} 占全年消息的 {share}。', '{lead} 佔全年訊息的 {share}。'],
+  clientCount: ['You used {n} AI clients.', '你使用了 {n} 个 AI 客户端。', '你使用了 {n} 個 AI 用戶端。'],
+  messagePeak: ['{month} was busiest, with {high} messages.', '{month}最忙，共 {high} 条消息。', '{month}最忙，共 {high} 則訊息。'],
+  messageLift: ['above the monthly average', '高于月均消息量', '高於每月平均訊息量'],
+  activity: ['You sent messages on {active} days. Your longest streak was {longest} days.', '你在 {active} 天发过消息，最长连续 {longest} 天。', '你在 {active} 天傳過訊息，最長連續 {longest} 天。'],
+  byMonth: ['Your messages by month', '每月用户消息数', '每月使用者訊息數'],
+  nightWindow: ['of your messages from 00:00 to 06:00', '的用户消息发于 0 点至 6 点前', '的使用者訊息發於 0 點至 6 點前'],
+  hourSummary: ['Your busiest hour began at {hour}. You sent {night} of your messages before 06:00.', '最忙的一小时从 {hour} 开始，你有 {night} 的消息发于清晨 6 点前。', '最忙的一小時從 {hour} 開始，你有 {night} 的訊息發於清晨 6 點前。'],
+  allChars: ['characters exchanged', '字对话内容', '字對話內容'],
+  charsSummary: ['Together, your messages and replies contained {chars} characters.', '你的消息与 AI 回复合计 {chars} 字。', '你的訊息與 AI 回覆合計 {chars} 字。'],
+  lessOne: ['less than one book', '不足一本书', '不到一本書'],
+  counted: ['Messages mentioning {term}', '提到「{term}」的消息数', '提到「{term}」的訊息數'],
+  finalA: ['Your last question was “{question}”', '你最后问的是「{question}」', '你最後問的是「{question}」'],
+  safe: ['Masked excerpts', '脱敏摘录', '已遮蔽的摘錄'],
+  yearTheme: ['Your theme for the year was {theme}.', '你的年度主题是「{theme}」。', '你的年度主題是「{theme}」。'],
+  yearAward: ['Your title this year was “{title}”.', '你的年度称号是「{title}」。', '你的年度稱號是「{title}」。'],
+  end: ['A look ahead', '展望明年', '展望明年'],
   mute: ['Mute narration','关闭旁白','關閉旁白'],
   speak: ['Enable narration','开启旁白','開啟旁白'],
   unavailable: ['No local voice for this language. Captions are on.', '未找到该语言的本地语音，已保留字幕。','找不到此語言的本機語音，已保留字幕。'],
@@ -376,58 +463,205 @@ const copy = {
   masked: ['Place names masked','地点已脱敏','地點已去識別化'],
   firstA: ['At first you asked, “{question}”','年初你问，「{question}」','年初你問，「{question}」'],
   lastA: ['By December, “{question}”','到了年末，你问的是「{question}」','到了年末，你問的是「{question}」'],
-  theme: ['Word of the year','年度关键词','年度關鍵詞'],
   letter: ['From your annual letter','摘自你的年度回顾信','摘自你的年度回顧信'],
   themeA: ['Your letter chose a word for the year. {theme}.','回顾信里，有一个词属于你的这一年。{theme}。','回顧信裡，有一個詞屬於你的這一年。{theme}。'],
   portrait: ['Your portrait','人物画像','人物畫像'],
-  lines: ['Two lines to keep','信中两句话','信中兩句話'],
+  lines: ['Lines to keep','信件金句','信件金句'],
   award: ['Your title','年度称号','年度稱號'],
   dedication: ['For {name}   /   {year}','写给 {name}   /   {year}','寫給 {name}   /   {year}'],
   wish: ['For {year}','致 {year} 年','致 {year} 年'],
   awardA: ['{name}, you earned the title “{title}”.','{name}，你今年的称号是「{title}」。','{name}，你今年的稱號是「{title}」。']
 };
+// Mirror S1's closed vocabularies so offline files can be relabelled
+// without displaying free-form client or keyword strings from JSON.
+const topicNames = {
+  animation: ["Animation", "动画", "動畫"],
+  code: ["Code", "代码", "程式碼"],
+  data: ["Data", "数据", "資料"],
+  database: ["Database", "数据库", "資料庫"],
+  debugging: ["Debugging", "调试", "除錯"],
+  design: ["Design", "设计", "設計"],
+  documentation: ["Documentation", "文档", "文件"],
+  image: ["Image", "图像", "圖像"],
+  learning: ["Learning", "学习", "學習"],
+  model: ["Model", "模型", "模型"],
+  music: ["Music", "音乐", "音樂"],
+  performance: ["Performance", "性能", "效能"],
+  planning: ["Planning", "规划", "規劃"],
+  privacy: ["Privacy", "隐私", "隱私"],
+  project: ["Project", "项目", "專案"],
+  reading: ["Reading", "阅读", "閱讀"],
+  research: ["Research", "研究", "研究"],
+  security: ["Security", "安全", "安全"],
+  testing: ["Testing", "测试", "測試"],
+  translation: ["Translation", "翻译", "翻譯"],
+  writing: ["Writing", "写作", "寫作"],
+};
+const knownClients = new Set([
+  "Devin CLI", "OpenCode", "Grok CLI", "MimoCode", "DeepSeek Harness", "OpenBot",
+  "T3 Code", "Cursor", "LobeHub", "Claude Code", "WorkBuddy", "Gemini CLI",
+  "Antigravity", "Trae CN", "Qoder", "Qoder CN", "Codex", "Phanthy Code",
+  "CodeArts", "Pi", "ZCode", "Kiro", "Qwen Code", "Official Imports", "ChatGPT",
+  "Claude", "Gemini", "Kimi", "Hark", "Doubao", "DoubaoWork", "Grok", "DeepSeek",
+]);
 const choose = variants => variants[languages.indexOf(lang)];
 function t(key, values = {}) {
   return choose(copy[key]).replace(/\{(\w+)\}/g, (_, name) => values[name]);
 }
 const number = n => n.toLocaleString(lang);
 const percent = n => Math.round(n * 100) + '%';
-const dateText = (day, month = 'short') => new Date(Date.UTC(example.year, 0, day + 1))
-  .toLocaleDateString(lang, { timeZone: 'UTC', month, day: 'numeric' });
+const dateText = day => new Date(Date.UTC(example.year, 0, day + 1))
+  .toLocaleDateString(lang, { timeZone: 'UTC', month: 'short', day: 'numeric' });
 const timestamp = seconds => pad(Math.floor(seconds / 60)) + ':' + pad(Math.floor(seconds % 60));
 const chapters = ['app','total','tools','peak','calendar','clock','books','topics','pair','theme','lines','award'];
+function chapterName(i) {
+  if (report && i===2) return t('byClient');
+  if (report && i===11 && !data?.title) return t('end');
+  return t(chapters[i]);
+}
 const seconds = [7, 9, 11, 11, 11, 12, 10, 12, 11, 11, 13, 15];
 const last = chapters.length - 1;
 
+const yearOfRecap = () => report?.year ?? example.year;
+const sourceLabel = () => t(report ? 'local' : 'sample');
+const headingText = () => report ? yearOfRecap() + '   /   ' + t('app') : t('dedication', example);
+const count = n => Number.isSafeInteger(n) && n >= 0;
+
+// S1 masks the questions. Letter inputs must also be reviewed before export.
+// Strip control characters and mask obvious contact details in copied snippets.
+function snippet(value, max = 96) {
+  if (typeof value !== 'string') return '';
+  const clean = value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ')
+    .replace(/\S+@\S+|(?:https?:\/\/|www\.)\S+|(?:[A-Za-z]:[\\/]|\/(?:home|Users|private|tmp)\/)\S+|(?:\+?\d[\s().-]*){7,}|[\w-]{30,}/gi, '…')
+    .replace(/\s+/g, ' ').trim();
+  const chars = Array.from(clean);
+  return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : clean;
+}
+
+function readStats(s) {
+  const {year, timeZone, totalMessages: messages, totalTurns: total, totalCharacters: characters,
+    totalConversations: conversations, activeDays: active, longestStreak: longest, hourly} = s;
+  if (![year,messages,total,characters,conversations,active,longest].every(count) ||
+      year < 1000 || year > 9999 || total > messages || active > Math.min(total,366) ||
+      longest > active || conversations > messages || typeof timeZone !== 'string' ||
+      !Array.isArray(hourly) || hourly.length !== 24 || !hourly.every(count) || sum(hourly) !== total ||
+      !Array.isArray(s.monthly) || s.monthly.length !== 12 ||
+      !s.monthly.every((m,i) => m.month === i+1 && count(m.messages) && count(m.turns) && m.turns <= m.messages) ||
+      !Array.isArray(s.clients) || !s.clients.every(c => count(c.messages) && c.messages > 0) ||
+      !Array.isArray(s.keywords)) throw new Error();
+  const monthly = s.monthly.map(m => m.messages), monthlyTurns = s.monthly.map(m => m.turns);
+  if (sum(monthly) !== messages || sum(monthlyTurns) !== total ||
+      sum(s.clients.map(c => c.messages)) !== messages) throw new Error();
+  const date = new Intl.DateTimeFormat('en', {timeZone});
+  const question = q => {
+    if (!q || typeof q.timestamp !== 'string' || !Number.isFinite(Date.parse(q.timestamp))) return null;
+    return {timestamp:Date.parse(q.timestamp), text:snippet(q.text, 72)};
+  };
+  const clients = s.clients.map((c,i) => ({
+    name:knownClients.has(c.client) ? c.client : '', n:i+1, share:c.messages/messages
+  })).sort((a,b) => b.share-a.share);
+  const topics = s.keywords.filter(k => k && Object.hasOwn(topicNames,k.key) &&
+      count(k.count) && k.count > 0 && k.count <= total)
+    .sort((a,b) => b.count-a.count).slice(0,7).map(({key,count},id) => ({key,count,id}));
+  const month = peak(monthly), night = h => h < 6;
+  const l = s.letter ?? {}, quotes = l.quotes ?? l.letterQuotes;
+  const letter = {
+    theme:snippet(l.theme ?? l.annualTheme, 28), sentence:snippet(l.sentence, 66),
+    quote1:snippet(Array.isArray(quotes) && quotes[0], 72),
+    quote2:snippet(Array.isArray(quotes) && quotes[1], 72),
+    portrait:snippet(l.portrait, 56), award:snippet(l.title, 24),
+    comment:snippet(l.comment, 54), nextWish:snippet(l.wish ?? l.nextYearWish, 54)
+  };
+  return {
+    year, timeZone:date.resolvedOptions().timeZone, first:question(s.firstQuestion),
+    last:question(s.lastQuestion), letter, clients, topics,
+    metrics:{total, messages, conversations, estimated:s.estimatedConversations === true,
+      active, longest, perDay:active ? Math.round(total/active) : 0, characters,
+      books:Math.round(characters / charactersPerBook * 10)/10,
+      monthly, monthlyTurns, month, high:monthly[month],
+      lift:messages ? Math.round((monthly[month]*12/messages-1)*100) : 0,
+      hourly, hour:peak(hourly), night, nightStart:12,
+      nightShare:Math.round(Number.isFinite(s.nightOwlIndex) && s.nightOwlIndex>=0 && s.nightOwlIndex<=100
+        ? s.nightOwlIndex : total ? 100*sum(hourly.slice(0,6))/total : 0)}
+  };
+}
+
+// Only approved fields are carried into the player. The same projection feeds
+// the text layers, narration, chapter changes, replay and the exported poster.
+function visibleStats() {
+  const clients = report ? report.clients.map(c => ({...c,name:c.name || t('alias',c)})) : demoStats.clients;
+  const topics = (report || demoStats).topics.map(k =>
+    ({...k, label: report ? choose(topicNames[k.key]) : t('topic'+k.id)}));
+  const rows = clients.slice(0,4);
+  if (clients.length > 4) rows[3] = {name:t('others'),share:sum(clients.slice(3).map(c=>c.share))};
+  const base = report ? report.metrics : {...demoStats, monthly:example.monthly, hourly:example.hourly,
+    characters:example.characters, nightStart:10};
+  return {...base, clientCount:clients.length,
+    clients:hiddenItems.has('clientNames') ? [] : rows,
+    topics:hiddenItems.has('topics') ? [] : topics,
+    top:hiddenItems.has('topics') ? null : topics[0]};
+}
+
+function highlights() {
+  if (report) return {first:report.first?.text, last:report.last?.text, ...report.letter};
+  const {letter, maskedQuestions, dossier} = excerpts, project = dossier.projectCards[0];
+  return {
+    first:choose(maskedQuestions.first), last:choose(maskedQuestions.last),
+    theme:choose(letter.theme), sentence:choose(letter.sentence),
+    quote1:choose(letter.quotes[0]), quote2:choose(letter.quotes[1]),
+    portrait:choose(project.personalityAndObsession), award:choose(letter.title),
+    comment:choose(project.evolution), nextWish:choose(letter.wish),
+    peak:choose(dossier.monthCards[0].narrativeSummary)
+  };
+}
+function dateFor(key) {
+  if (!report) return dateText(demoStats[key]);
+  const q = report[key];
+  return q?.text ? new Date(q.timestamp).toLocaleDateString(lang,
+    {timeZone:report.timeZone,month:'short',day:'numeric'}) : '';
+}
+function placeholder(key, missing='noData') {
+  return t(hiddenItems.has(key) ? 'hidden' : missing);
+}
 function story() {
-  const a = stats, [lead, second] = a.clients, {year, name, hourly} = example;
-  const month = new Date(Date.UTC(year, a.month, 1)).toLocaleDateString(lang, {month:'long', timeZone:'UTC'});
-  const hour = pad(a.hour) + ':00';
-  const {letter, dossier, maskedQuestions} = excerpts;
-  const project = dossier.projectCards[0];
-  const card = dossier.monthCards.find(c => c.month === year + '-' + pad(a.month + 1));
-  const first = choose(maskedQuestions.first), final = choose(maskedQuestions.last);
-  const theme = choose(letter.theme), sentence = choose(letter.sentence);
-  const quotes = letter.quotes.map(choose), title = choose(letter.title), wish = choose(letter.wish);
-  const portrait = choose(project.personalityAndObsession), comment = choose(project.evolution);
-  const term = t('topic' + a.top.id), size = number(example.perBook), chars = number(example.characters);
-  const ratio = (sum(hourly.filter((_, i) => a.night(i))) * 6 / a.total).toFixed(1);
+  const a=stats, [lead,second]=a.clients;
+  const month = new Date(Date.UTC(yearOfRecap(),a.month,1))
+    .toLocaleDateString(lang,{month:'long', timeZone:'UTC'});
+  const hour=pad(a.hour)+':00', term=a.top?.label, size=number(charactersPerBook), chars=number(a.characters);
+  const values=highlights();
+  for (const key of hiddenItems) values[key]='';
+  const {first,last:final,theme,sentence,quote1,quote2,portrait,award:title,comment,nextWish:wish}=values;
+  const quotes=[quote1,quote2];
+  const hiddenOrMissing = keys => t(keys.some(k=>hiddenItems.has(k)) ? 'hidden' : 'noLetter');
+  const conversationText = t(a.estimated?'estimated':'conversations',{n:number(a.conversations ?? 0)});
   const captions = [
-    [t('hello', {name}) + ' ' + t('ask'), t('intro')],
-    [t('scaleA', {total:number(a.total)}), t('scaleB', a)],
-    [t('sourceA', {lead:lead.name, share:percent(lead.share)}),
-     t('sourceB', {lead:lead.name, second:second.name, pair:percent(lead.share + second.share)})],
-    [t('peakA', {month, high:number(a.high), lift:a.lift+'%'}), choose(card.narrativeSummary)],
-    [t('calendarA', a), t('calendarB', {from:dateText(a.begin), to:dateText(a.end), longest:a.longest})],
-    [t('nightA', {hour}), t('nightB', {night:a.nightShare+'%', ratio})],
-    [t('bookA', {chars}), t('bookB', {size, books:a.books})],
-    [t('topicA', {term, mentions:a.top.count}), t('topicB', {growth:a.top.late / a.top.early})],
-    [t('firstA', {question:first}), t('lastA', {question:final})],
-    [t('themeA', {theme}), sentence],
-    [...quotes, portrait],
-    [t('awardA', {name,title}), comment, wish]
-  ];
-  return {month,hour,term,size,chars,first,final,theme,sentence,quotes,title,wish,portrait,comment,captions};
+    report ? [yearOfRecap()+' · '+t('app'), t('ask')] : [t('hello',example)+' '+t('ask'),t('intro')],
+    report ? [t('totalSummary',{messages:number(a.messages),turns:number(a.total)}),conversationText]
+      : [t('scaleA',{total:number(a.total)}), t('scaleB',a)],
+    !lead ? [placeholder('clientNames')] : report ?
+      [t('clientShare',{lead:lead.name,share:percent(lead.share)}), t('clientCount',{n:a.clientCount})] :
+      [t('sourceA',{lead:lead.name,share:percent(lead.share)}),
+       t('sourceB',{lead:lead.name,second:second.name,pair:percent(lead.share+second.share)})],
+    !a.high ? [t('noData')] : [t(report?'messagePeak':'peakA',{month,high:number(a.high),lift:a.lift+'%'}),values.peak],
+    report ? [t('activity',a)] : [t('calendarA',a),
+      t('calendarB',{from:dateText(a.begin),to:dateText(a.end),longest:a.longest})],
+    !a.total ? [t('noData')] : report ? [t('hourSummary',{hour,night:a.nightShare+'%'})] :
+      [t('nightA',{hour}),t('nightB',{night:a.nightShare+'%',
+        ratio:(sum(a.hourly.filter((_,i)=>a.night(i)))*6/a.total).toFixed(1)})],
+    report ? [t('charsSummary',{chars}),t('basis',{size})] : [t('bookA',{chars}),t('bookB',{size,books:a.books})],
+    !term ? [placeholder('topics')] : [t(report?'topicSummary':'topicA',{term,mentions:number(a.top.count)}),
+      !report && t('topicB',{growth:a.top.late/a.top.early})],
+    [first ? t('firstA',{question:first}) : placeholder('first','noQuestion'),
+     final ? t(report?'finalA':'lastA',{question:final}) : placeholder('last','noQuestion')],
+    [theme && t(report?'yearTheme':'themeA',{theme}),sentence],
+    [...quotes,portrait],
+    [title && (report?t('yearAward',{title}):t('awardA',{name:example.name,title})),comment,wish]
+  ].map(lines => lines.filter(Boolean));
+  const emptyText = {9:hiddenOrMissing(['theme','sentence']),10:hiddenOrMissing(['quote1','quote2','portrait']),
+    11:hiddenOrMissing(['award','comment','nextWish'])};
+  for (const i of [9,10,11]) if (!captions[i].length) captions[i].push(emptyText[i]);
+  return {month,hour,term,size,chars,first,final,theme,sentence,quotes,title,wish,portrait,comment,
+    conversationText,captions};
 }
 
 // All artwork uses a 450 × 800 camera. Cache noisy textures and intricate line
@@ -783,7 +1017,7 @@ function drawTotal(c) {
   c.translate(225,400);
   c.rotate(-.13);
   c.globalCompositeOperation='lighter';
-  for(let k=0; k<stats.total; k++) {
+  for(let k=0; k<Math.min(stats.total,16000); k++) {
     const x=r()*510-255, v=r()**1.6;
     const y=60*Math.sin(x/79+v*1.8)-v*74+(r()-.5)*(v**2*130+6);
     const size=.23+r()**3*(1.25-v*.7);
@@ -836,13 +1070,13 @@ function drawFibers(c) {
   c.restore();
   fill(c,gradient(c,0,478,0,537,[[0,'#03081000'],[1,'#030810']]),0,478,W,59);
   fill(c,gradient(c,0,537,0,606,[[0,'#030810'],[1,'#03081000']]),0,537,W,69);
-  for(let i=1;i<4;i++) dot(c,225+(i-2)*135,522,3,'rgb('+tones[i].join(',')+')');
+  for(let i=1;i<stats.clients.length;i++) dot(c,225+(i-2)*135,522,3,'rgb('+tones[i].join(',')+')');
 }
 
 const monthX = i => 32+i*(386/11);
 function drawMountains(c) {
-  const {monthly}=example;
-  const ys=monthly.map(n=>509-n/stats.high*213);
+  const {monthly}=stats;
+  const ys=monthly.map(n=>509-n/(stats.high || 1)*213);
   const n=monthly.length;
   // Hermite segments with zero slope at each extremum keep the twelve
   // monthly samples on the visible crest, even at a sharp drop.
@@ -885,6 +1119,16 @@ function drawMountains(c) {
 function drawCalendar(c) {
   let start=0;
   segment(c,225,133,225,200,'#a5efff44',1);
+  // S1 reports monthly user turns, not the exact days of the streak.
+  if (report) {
+    const maximum=Math.max(...stats.monthlyTurns,1);
+    stats.monthlyTurns.forEach((n,i)=>{
+      const x=39+i%4*100, y=286+Math.floor(i/4)*100;
+      segment(c,x,y,x+72,y,'#244556',5);
+      if(n) segment(c,x,y,x+72*n/maximum,y,n===maximum?'#fff':'#67e5f5',5);
+    });
+    return;
+  }
   for(let month=0;month<12;month++) {
     const date=new Date(Date.UTC(example.year,month,1));
     const offset=(date.getUTCDay()+6)%7;
@@ -920,14 +1164,14 @@ function drawHours(c) {
   const baseline=443;
   for(let i=0;i<24;i++) {
     const hour=(i+12)%24, late=stats.night(hour);
-    const y=baseline-183*example.hourly[hour]/example.hourly[stats.hour];
+    const y=baseline-183*stats.hourly[hour]/(stats.hourly[stats.hour] || 1);
     const bar=gradient(c,0,y,0,baseline,[[0,late?'#acffff':'#4387a1'],[1,late?'#0785a3':'#0b3149']]);
     fill(c,bar,x(i)-4.5,y,9,baseline-y);
     fill(c,late?'#f1ffff':'#86cfde',x(i)-4.5,y,9,2);
     if(late) glow(c,x(i),y,19,'#3be4ff66');
     if(hour===stats.hour) flare(c,x(i),y,10);
   }
-  segment(c,x(10)-6,455,x(13)+6,455,'#94f5ff',1.5);
+  segment(c,x(stats.nightStart)-6,455,x(report?17:13)+6,455,'#94f5ff',1.5);
   segment(c,30,baseline+1,420,baseline+1,'#57869966',.8);
 }
 
@@ -1100,7 +1344,7 @@ const vignette = [0, .17, .21, .09, .16, .14, .1, .07, .11, .08, .16, 0];
 function buildShot(index, data) {
   const shot=document.createElement('section');
   shot.className='shot';
-  shot.setAttribute('aria-label',t(chapters[index]));
+  shot.setAttribute('aria-label',chapterName(index));
   const c=surface();
   c.canvas.className='layer';
   c.canvas.setAttribute('aria-hidden','true');
@@ -1119,25 +1363,37 @@ function buildShot(index, data) {
   const heading=(text,y,cls='title')=>line(text,y,cls,26,398,'h1');
   const label=(key,y=98,cls='')=>line(t(key),y,'kicker '+cls);
   function stat(value,unit,x,y=127) {
-    center(value,y,'stat',x,190);
+    fit(center(number(value),y,'stat',x,190),number(value),5,55);
     center(t(unit),y+62,'small',x,190);
   }
   const a=stats;
+  function fit(el,text,limit,base) {
+    const length=Array.from(String(text)).reduce((n,ch)=>n+(ch.charCodeAt(0)>255 ? 1.65 : 1),0);
+    if (length>limit) el.style.fontSize=Math.max(14,Math.floor(base*limit/length))+'px';
+    return el;
+  }
+  function excerptLine(value,y,cls='',x=34,width=382) {
+    const el=line(value,y,cls+' clip',x,width);
+    if (Array.from(value).length>32) el.style.fontSize=lang==='en'?'20px':'17px';
+    return el;
+  }
   switch(index) {
     case 0:
-      center(example.year+'   /   '+t('app'),107,'kicker gem');
-      heading(t('hello',example),447,'center hello');
+      center((report || source==='loading'?'':example.year+'   /   ')+t('app'),107,'kicker gem');
+      heading(report || source==='loading' ? (report ? String(report.year) : 'NEON') : t('hello',example),447,'center hello');
       center(t('ask'),532,'ask');
       break;
     case 1:
       center(t('total'),119,'kicker gem');
-      heading(number(a.total),167,'center number giant');
-      center(t('questions'),286,'ask');
-      stat(a.clients.length,'clients',27,503);
+      fit(heading(number(a.total),167,'center number giant'),number(a.total),6,105);
+      center(t(report?'turns':'questions'),286,'ask');
+      if (report) center(data.conversationText,342,'note accent');
+      stat(a.clientCount,'clients',27,503);
       stat(a.perDay,'average',233,503);
       break;
     case 2:
-      center(t('tools'),91,'kicker gem ink');
+      center(chapterName(2),91,'kicker gem ink');
+      if (!a.clients.length) { center(placeholder('clientNames'),310,'white'); break; }
       heading(percent(a.clients[0].share),271,'center stat ink');
       center(a.clients[0].name,337,'ink white');
       a.clients.slice(1).forEach((client,i) => {
@@ -1147,80 +1403,96 @@ function buildShot(index, data) {
       break;
     case 3:
       label('peak');
+      if (!a.high) { center(t('noData'),310,'white'); break; }
       heading(data.month,129,'stat');
-      line('+'+a.lift+'%  '+t('over'),203,'note accent');
+      if(a.lift>0) line('+'+a.lift+'%  '+t(report?'messageLift':'over'),203,'note accent');
       center(number(a.high),239,'mono white',monthX(a.month)-37,74);
-      example.monthly.forEach((n,i)=>center(pad(i+1),540,'mono '+(i===a.month?'accent':'small'),monthX(i)-16,32));
+      a.monthly.forEach((n,i)=>center(pad(i+1),540,'mono '+(i===a.month?'accent':'small'),monthX(i)-16,32));
       break;
     case 4:
       center(t('calendar'),92,'kicker gem');
       stat(a.active,'active',27);
       stat(a.longest,'longest',233);
       for(let i=0;i<12;i++) {
-        const name=new Date(Date.UTC(example.year,i,1)).toLocaleDateString(lang,{month:'short',timeZone:'UTC'});
+        const name=new Date(Date.UTC(yearOfRecap(),i,1)).toLocaleDateString(lang,{month:'short',timeZone:'UTC'});
         center(name,225+Math.floor(i/4)*100,'small',25+(i%4)*100,100);
+        if(report) center(number(a.monthlyTurns[i]),251+Math.floor(i/4)*100,'mono white',25+(i%4)*100,100);
       }
+      if (report) { center(t('byMonth'),546,'small'); break; }
       line(t('streak'),546,'small',58,165);
       line(dateText(a.begin)+' – '+dateText(a.end),546,'small white',229,192).style.textAlign='right';
       break;
     case 5:
       label('clock');
+      if (!a.total) { center(t('noData'),310,'white'); break; }
       heading(data.hour,127,'number');
       line(t('clockLabel'),224,'small');
       for (let i=0;i<24;i+=4) center(pad((i+12)%24)+':00',470,'mono small',8+i*(380/23),54);
-      center(a.nightShare+'%  '+t('clockWindow'),528,'note accent',24,402);
+      center(a.nightShare+'%  '+t(report?'nightWindow':'clockWindow'),528,'note accent',24,402);
       break;
     case 6:
       center(t('books'),99,'kicker gem');
-      heading(data.chars,137,'number center');
-      center(t('chars'),236,'note');
-      center(t('volumes',a),500,'title');
+      fit(heading(data.chars,137,'number center'),data.chars,8,84);
+      center(t(report?'allChars':'chars'),236,'note');
+      const volumes=a.characters && a.characters<charactersPerBook ? t('lessOne') : t('volumes',{books:number(a.books)});
+      fit(center(volumes,500,'title'),volumes,14,45);
       center(t('basis',{size:data.size}),560,'small');
       break;
     case 7:
       center(t('topics'),97,'kicker gem');
-      for(const {id,count} of a.topics) {
+      if (!a.top) { center(placeholder('topics'),310,'white ink'); break; }
+      for(const {id,count,label} of a.topics) {
         const [x,y]=topicCenters[id];
         const size=id===a.top.id?44:Math.round(13+count/a.top.count*16);
-        const term=center(t('topic'+id),y-size*.7,'ink '+(id===a.top.id?'white':'accent'),x-98,196);
-        term.style.fontSize=size+'px';
+        const term=center(label,y-size*.7,'ink '+(id===a.top.id?'white':'accent'),x-98,196);
+        term.style.fontSize=Math.min(size,Math.floor(285/label.length))+'px';
         term.style.fontWeight=id===a.top.id?'600':'500';
       }
-      center(a.top.early+'   →   '+a.top.late,500,'title');
-      center(t('halves',data),560,'small',20,410);
+      center(report?number(a.top.count):a.top.early+'   →   '+a.top.late,500,'title');
+      center(t(report?'counted':'halves',data),560,'small',20,410);
       break;
     case 8:
-      line(dateText(a.first)+'   /   '+t('first'),105,'kicker');
-      line('“'+data.first+'”',146,'quote');
-      line(dateText(a.last)+'   /   '+t('last'),402,'kicker');
-      line('“'+data.final+'”',441,'quote');
-      line(t('masked'),564,'small');
+      for (const [key,value,y] of [['first',data.first,105],['last',data.final,402]]) {
+        line((value ? dateFor(key)+'   /   ' : '')+t(key),y,'kicker');
+        excerptLine(value ? '“'+value+'”' : placeholder(key,'noQuestion'),y+40,'quote');
+      }
+      line(t(report?'safe':'masked'),564,'small');
       break;
-    case 9:
+    case 9: {
       center(t('theme'),98,'kicker gem');
-      heading(data.theme,404,'word center');
-      center(data.sentence,502,'note',41,368);
-      center(t('letter'),578,'small');
+      const theme=data.theme || placeholder('theme','noLetter');
+      fit(heading(theme,404,'word center'),theme,8,71);
+      if(data.sentence) excerptLine(data.sentence,492,'note center',41,368);
+      if(data.theme || data.sentence) center(t('letter'),578,'small');
       break;
+    }
     case 10:
       label('letter');
-      data.quotes.forEach((quote,i)=>line('“'+quote+'”',128+i*164,'quote passage',71,349));
+      if (!data.quotes.some(Boolean) && !data.portrait) {
+        center(data.captions[10][0],308,'white ink');
+        break;
+      }
+      data.quotes.forEach((quote,i)=>excerptLine(quote?'“'+quote+'”':placeholder('quote'+(i+1),'noLetter'),
+        128+i*164,'quote passage',71,349));
       label('portrait',498);
-      line(data.portrait,531,'note');
+      excerptLine(data.portrait || placeholder('portrait','noLetter'),526,'note');
       break;
-    case 11:
-      center(t('dedication',example),90,'kicker gem');
-      center(t('award'),335,'tag');
-      heading(data.title,368,'title center');
-      center(data.comment,434,'note',40,370);
-      center(t('wish',{year:example.year+1}),512,'tag');
-      center(data.wish,543,'note');
+    case 11: {
+      center(headingText(),90,'kicker gem');
+      center(t(data.title || hiddenItems.has('award')?'award':'end'),335,'tag');
+      const title=data.title || (hiddenItems.has('award') ? t('hidden') : String(yearOfRecap()+1));
+      fit(heading(title,368,'title center'),title,14,45);
+      if (data.comment) excerptLine(data.comment,425,'note center',40,370);
+      center(t('wish',{year:yearOfRecap()+1}),512,'tag');
+      excerptLine(data.wish || placeholder('nextWish','noLetter'),540,'note center');
       break;
+    }
   }
   return shot;
 }
 
 const icons={
+  privacy:'<path d="M12 3 4 6v6q0 5 8 9 8-4 8-9V6zM9 12l2 2 4-5"/>',
   play:'<path fill="currentColor" d="M6 4v16l13-8z"/>',
   pause:'<path stroke-width="4" d="M8 5v14m8-14v14"/>',
   prev:'<path d="m15 5-7 7 7 7"/>', next:'<path d="m9 5 7 7-7 7"/>',
@@ -1240,7 +1512,7 @@ function button(id,icon,key,caption='') {
 
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const foreground=surface(W,H,2,$('companion'));
-let data=story(), index=0, elapsed=0, ambient=0, playing=false, cover=true, ended=false;
+let data=null, index=0, elapsed=0, ambient=0, playing=false, cover=true, ended=false;
 let shot, move=null, currentCue=-1, frameId=0, previousTime=null, noticeTimer;
 let guide={x:225, y:292, radius:103};
 const destinations=chapters.map((_,i)=>i===0?guide:i===last?{x:225,y:212,radius:58}:{x:47,y:650,radius:20});
@@ -1328,6 +1600,7 @@ function cue(i) {
 }
 function updateUI() {
   $('launch').hidden=!cover;
+  $('privacy').hidden=cover;
   $('player').hidden=cover;
   $('outro').hidden=!ended;
   $('narration').hidden=ended;
@@ -1355,15 +1628,22 @@ function updateProgress() {
 function translate() {
   document.documentElement.lang=lang;
   document.title='Neon · '+t('app');
-  data=story();
+  if (approved) {
+    stats=visibleStats();
+    data=story();
+  }
   $('locale').value=lang;
   $('locale').setAttribute('aria-label',t('language'));
   $('language').textContent=t('short');
-  $('sample').textContent=t('sample');
+  $('sample').textContent=source==='loading'?'…':sourceLabel();
+  $('source').textContent=t(source,{zone:report?.timeZone});
+  $('pick').textContent=t('pick');
+  $('pick').disabled=$('start').disabled=source==='loading';
   $('duration').textContent=t('duration',{count:chapters.length,time:timestamp(sum(seconds))});
   $('indexTitle').textContent=t('menu');
   $('transport').setAttribute('aria-label',t('app'));
-  button('start','play','start',t('start'));
+  button('start','privacy','review',t('review'));
+  button('privacy','privacy','review');
   button('prev','prev','prev');
   button('again','replay','replay',t('replay'));
   button('save','save','save',t('save'));
@@ -1373,10 +1653,10 @@ function translate() {
     b.replaceChildren();
     const counter=document.createElement('span');
     counter.textContent=pad(i+1);
-    b.append(counter,document.createTextNode(t(chapters[i])));
+    b.append(counter,document.createTextNode(chapterName(i)));
     const step=progressBars[i].parentNode;
     step.setAttribute('aria-label',b.textContent);
-    step.title=t(chapters[i]);
+    step.title=chapterName(i);
   });
   updateUI();
 }
@@ -1439,7 +1719,7 @@ function animateDetails(c,time,p) {
     canvas.style.transform='scale(1.045) translate('+w*6+'px,'+Math.cos(time*.39)*4+'px)';
   }
   if(playing && (index===1 || index===6)) {
-    const actual=index===1?a.total:example.characters;
+    const actual=index===1?a.total:a.characters;
     shot.querySelector('h1').textContent=number(Math.round(actual*ease((elapsed-.37)/1.8)));
   }
   if(index===2) {
@@ -1448,11 +1728,11 @@ function animateDetails(c,time,p) {
   }
   if(index===3) {
     const i=Math.min(a.month,Math.floor(p*20));
-    flare(c,monthX(i),509-example.monthly[i]/a.high*213,7+w*3);
+    flare(c,monthX(i),509-a.monthly[i]/(a.high || 1)*213,7+w*3);
   }
   if(index===5) {
-    for(let i=10;i<14;i++) {
-      const h=443-183*example.hourly[(12+i)%24]/example.hourly[a.hour];
+    for(let i=a.nightStart;i<(report?18:14);i++) {
+      const h=443-183*a.hourly[(12+i)%24]/(a.hourly[a.hour] || 1);
       glow(c,35+i*380/23,h,13+6*Math.sin(time*2+i),'#69efffaa');
     }
   }
@@ -1512,11 +1792,12 @@ function frame(now) {
   requestFrame();
 }
 function requestFrame() {
-  if(!frameId && !document.hidden && (playing || !reduced.matches)) {
+  if(shot && !frameId && !document.hidden && (playing || !reduced.matches)) {
     frameId=requestAnimationFrame(frame);
   }
 }
 function jump(target,autoplay=playing) {
+  if (!approved) return;
   stopVoice();
   cover=false;
   ended=false;
@@ -1530,6 +1811,7 @@ function jump(target,autoplay=playing) {
   requestFrame();
 }
 function start() {
+  if (!approved) return openReview();
   jump(0,true);
   $('toggle').focus({preventScroll:true});
 }
@@ -1572,8 +1854,8 @@ function poster() {
     c.fillText(value,x,y,max);
   }
   function paragraph(value,y) {
-    const words=value.split(lang==='en'?' ':'');
-    const gap=lang==='en'?' ':'';
+    const gap=/[\u3000-\u9fff]/.test(value)?'':' ';
+    const words=gap ? value.split(' ') : Array.from(value);
     c.font='18px '+getComputedStyle(document.documentElement).fontFamily;
     const rows=[''];
     for (const word of words) {
@@ -1585,29 +1867,146 @@ function poster() {
     rows.forEach((s,i)=>text(s,y+i*26,18,'#daecf0',400));
   }
   const cyan='#83f4ff';
-  text('N E O N   /   '+t('sample'),46,12,'#b4d0da',600);
-  text(t('dedication',example),97,16,cyan);
-  text(t('award'),349,14,cyan);
-  text(data.title,397,48,'white',600);
-  paragraph(data.comment,454);
-  text(t('wish',{year:example.year+1}),536,14,cyan);
-  paragraph(data.wish,574);
+  text('N E O N   /   '+sourceLabel(),46,12,'#b4d0da',600);
+  text(headingText(),97,16,cyan);
+  text(t(data.title?'award':'end'),349,14,cyan);
+  text(data.title || (hiddenItems.has('award') ? t('hidden') : String(yearOfRecap()+1)),397,48,'white',600);
+  paragraph(data.comment,448);
+  text(t('wish',{year:yearOfRecap()+1}),536,14,cyan);
+  paragraph(data.wish || placeholder('nextWish','noLetter'),563);
   segment(c,36,642,414,642,'#acf7ff48',.75);
   [number(stats.total),stats.active,stats.longest].forEach((value,i)=>{
     text(value,691,30,'white',500,91+134*i,124);
-    text(t(['questions','active','longest'][i]),730,13,'#aec7d1',400,91+134*i,123);
+    text(t([report?'turns':'questions','active','longest'][i]),730,13,'#aec7d1',400,91+134*i,123);
   });
   return c.canvas;
 }
 function savePoster() {
+  if(!approved || !ended) return;
+  const rendered=data;
   poster().toBlob(blob=>{
+    if(!approved || data!==rendered) return;
     if(!blob) return notice(t('failed'));
     const url=URL.createObjectURL(blob), link=document.createElement('a');
-    link.download='neon-'+example.year+'-'+lang+'.png';
+    link.download='neon-'+yearOfRecap()+'-'+lang+'.png';
     link.href=url;
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   },'image/png');
+}
+
+// Re-entering review discards the prior film, pending speech and DOM text.
+// Cancelling always returns to a clean cover, never to an unreviewed scene.
+function openReview() {
+  if (source==='loading' || !$('review').hidden) return;
+  stopVoice();
+  playing=ended=approved=false;
+  cover=true;
+  touch=null;
+  elapsed=0;
+  currentCue=-1;
+  data=null;
+  $('subtitle').textContent='';
+  $('notice').hidden=true;
+  showShot(0,false);
+  updateUI();
+  paint(0);
+  $('film').inert=true;
+  $('review').hidden=false;
+  $('reviewSource').textContent=yearOfRecap()+'   /   '+sourceLabel();
+  $('reviewTitle').textContent=t('review');
+  $('reviewHint').textContent=t('reviewHint');
+  $('back').textContent=t('back');
+  button('approve','play','start',t('start'));
+  const list=$('reviewList');
+  list.replaceChildren();
+  const entries=highlights();
+  const clients=report ? report.clients : demoStats.clients;
+  if(clients.length) entries.clientNames=clients.slice(0,clients.length>4?3:4)
+    .map(c=>c.name || t('alias',c)).join(' · ');
+  const topics=(report || demoStats).topics;
+  if(topics.length) entries.topics=topics.map(k=>report ? choose(topicNames[k.key]) : t('topic'+k.id)).join(' · ');
+  // A single user turn can be both first and last. Treat identical excerpts
+  // as a single choice so the other occurrence cannot disclose a hidden line.
+  const groups=new Map();
+  for(const [key,value] of Object.entries(entries)) {
+    if (!value) continue;
+    if(!groups.has(value)) groups.set(value,[]);
+    groups.get(value).push(key);
+  }
+  for (const [value,keys] of groups) {
+    const row=document.createElement('label'), box=document.createElement('input');
+    const span=document.createElement('span'), name=document.createElement('strong');
+    row.className='reviewRow';
+    box.type='checkbox';
+    box.id='show-'+keys[0];
+    box.checked=!keys.some(key=>hiddenItems.has(key));
+    name.textContent=keys.map(key=>t(key)).join(' / ');
+    const dates=keys.filter(key=>key==='first'||key==='last').map(dateFor);
+    const preview=[...new Set(dates),value].join(' · ');
+    box.onchange=()=>{
+      for(const key of keys) {
+        if(box.checked) hiddenItems.delete(key);
+        else hiddenItems.add(key);
+      }
+      span.replaceChildren(name,document.createTextNode(box.checked?preview:t('hidden')));
+    };
+    box.onchange();
+    row.append(box,span);
+    list.append(row);
+  }
+  if(!groups.size) list.textContent=t('none');
+  list.scrollTop=0;
+  $('reviewTitle').focus({preventScroll:true});
+}
+function closeReview(play) {
+  if ($('review').hidden) return;
+  $('review').hidden=true;
+  $('film').inert=false;
+  $('reviewList').replaceChildren();
+  approved=play;
+  if(play) {
+    translate();
+    start();
+  } else $('start').focus({preventScroll:true});
+}
+
+const maxBytes=1024*1024;
+async function loadStats(file) {
+  if (approved || !cover || !$('review').hidden || (file && source==='loading')) return;
+  source='loading';
+  report=null;
+  hiddenItems.clear();
+  translate();
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),5000);
+  try {
+    if(file) {
+      if(file.size>maxBytes) throw new Error();
+      report=readStats(JSON.parse(await file.text()));
+    } else if(location.protocol==='file:') {
+      source='offline';
+    } else {
+      const response=await fetch('./stats.json',{mode:'same-origin',credentials:'omit',
+        cache:'no-store',redirect:'error',signal:controller.signal});
+      if(response.status===404) source='missing';
+      else {
+        if(!response.ok || Number(response.headers.get('content-length'))>maxBytes) throw new Error();
+        const text=await response.text();
+        if (text.length>maxBytes) throw new Error();
+        report=readStats(JSON.parse(text));
+      }
+    }
+    if(report) source='loaded';
+  } catch {
+    source='invalid';
+  } finally {
+    clearTimeout(timeout);
+    translate();
+    showShot(0,false);
+    paint(0);
+    requestFrame();
+  }
 }
 
 let resumeAfterMenu=false;
@@ -1642,11 +2041,19 @@ chapters.forEach((_,i)=>{
 });
 $('locale').onchange=()=>{
   lang=$('locale').value;
-  try { localStorage.setItem(preference,lang); } catch { /* Keep this tab's choice. */ }
+  try {
+    localStorage.setItem(preference,lang);
+    if(requested && location.protocol!=='file:') {
+      localStorage.setItem('year_letter_ui_lang',lang==='zh-CN'?'zh':lang);
+    }
+  } catch { /* Keep this tab's choice. */ }
+  if (requested && location.protocol!=='file:') {
+    try { history.replaceState(null,'','?lang='+lang); } catch { /* Restricted history. */ }
+  }
   $('notice').hidden=true;
   translate();
   showShot(index,false);
-  if(!cover && !ended) cue(currentCue);
+  if(!cover && !ended) cue(Math.min(currentCue,data.captions[index].length-1));
   paint(0);
 };
 $('sound').onclick=()=>{
@@ -1656,7 +2063,16 @@ $('sound').onclick=()=>{
   speakCue();
 };
 synth?.addEventListener?.('voiceschanged',soundIcon);
-$('start').onclick=$('again').onclick=start;
+$('start').onclick=$('privacy').onclick=openReview;
+$('back').onclick=()=>closeReview(false);
+$('approve').onclick=()=>closeReview(true);
+$('pick').onclick=()=>$('statsFile').click();
+$('statsFile').onchange=()=>{
+  const file=$('statsFile').files[0];
+  $('statsFile').value='';
+  if (file) loadStats(file);
+};
+$('again').onclick=start;
 $('prev').onclick=prev;
 $('next').onclick=next;
 $('toggle').onclick=toggle;
@@ -1665,6 +2081,15 @@ $('close').onclick=()=>closeMenu();
 $('save').onclick=savePoster;
 document.addEventListener('keydown',event=>{
   if(event.altKey || event.ctrlKey || event.metaKey || event.target=== $('locale')) return;
+  if(!$('review').hidden) {
+    if(event.key==='Escape') closeReview(false);
+    if(event.key==='Tab') {
+      const first=$('reviewList').querySelector('input') || $('back'), final=$('approve');
+      if(event.shiftKey && [first,$('reviewTitle')].includes(document.activeElement)) { event.preventDefault(); final.focus(); }
+      else if(!event.shiftKey && document.activeElement===final) { event.preventDefault(); first.focus(); }
+    }
+    return;
+  }
   if(!$('menu').hidden) {
     if(event.key==='Escape') closeMenu();
     if(event.key==='Tab') {
@@ -1715,10 +2140,7 @@ function resize() {
 window.addEventListener('resize',resize);
 resize();
 makeSpace();
-translate();
-showShot(0,false);
-paint(0);
-requestFrame();
+loadStats();
 </script>
 </body>
 </html>

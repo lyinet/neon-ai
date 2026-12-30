@@ -1,0 +1,300 @@
+// Run with Node, no browser, audio device, network, application data or dependencies.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+import { buildRecapStats } from '../recap/stats.mjs';
+
+const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+const html = read('recap-demo.html');
+const script = new vm.Script(html.split('<script>')[1].split('</script>')[0], {filename:'recap-demo.html'});
+const year = 2024;
+const message = (text, timestamp, client='Codex') => ({role:'user', text, timestamp, client});
+const letter = {
+  theme:'Orchard', sentence:'Plant a tree', quotes:['Apple blossoms', 'Lemon blossoms', 'Unused line'],
+  portrait:'A patient gardener', title:'The Planter', comment:'Room to grow', wish:'A generous harvest',
+  extra:'Excluded metadata'
+};
+const rows = [
+  message('how to test?', '2024-01-01T16:00:00Z'),
+  {...message('sample reply','2024-01-01T17:20:00Z'),role:'assistant'},
+  message('design', '2024-02-28T18:00:00Z','Gemini'),
+  message('what is music?', '2024-11-12T05:00:00Z','Cursor')
+];
+const summary = buildRecapStats(rows, {year, letter, timeZone:'Asia/Taipei'});
+
+// Minimal DOM and Canvas spies. Exercise production code including all drawing
+// operations, reject non-finite coordinates and collect text sent to each sink.
+async function player({body=summary, status=200, file=false, search='', saved, motion=false}={}) {
+  const spoken=[], printed=[], requests=[], storage=new Map([['neon.recap-demo.language',saved]]);
+  const noop=()=>{};
+  const events={};
+  const pixels=(w,h)=>({data:new Uint8ClampedArray(w*h*4)});
+  class Element {
+    constructor(tag) {
+      this.tag=tag;
+      this.style={};
+      this.children=[];
+      this.text='';
+      this.clientWidth=450;
+      this.clientHeight=800;
+    }
+    get textContent() { return this.text+this.children.map(c=>c.textContent).join(' '); }
+    set textContent(s) { this.children=[]; this.text=String(s); }
+    set innerHTML(s) { assert.match(s,/^<svg /); this.textContent=''; }
+    get firstChild() { return this.children[0]; }
+    append(...els) { for(const el of els) { el.parentNode=this; this.children.push(el); } }
+    remove() { this.parentNode.children=this.parentNode.children.filter(c=>c!==this); }
+    replaceChildren(...els) { this.textContent=''; this.append(...els); }
+    querySelector(tag) { return this.children.find(c=>c.tag===tag); }
+    focus() { document.activeElement=this; }
+    setAttribute(name,value) { this[name]=value; }
+    removeAttribute(name) { delete this[name]; }
+    addEventListener() {}
+    getContext() {
+      const gradient=()=>({addColorStop:noop});
+      return new Proxy({
+        canvas:this, createImageData:pixels, getImageData:(x,y,w,h)=>pixels(w,h),
+        createLinearGradient:gradient, createRadialGradient:gradient,
+        measureText:text=>({width:text.length*9}), fillText:text=>printed.push(String(text))
+      }, {get:(obj,key)=>obj[key] ?? ((...args)=>{
+        for(const n of args) if(typeof n==='number' && !Number.isFinite(n)) throw new Error('Invalid '+key);
+      })});
+    }
+  }
+  const elements=new Map();
+  for(const [,tag,id,attrs] of html.matchAll(/<(\w+) [^>]*?\bid="([^"]+)"([^>]*)>/g)) {
+    assert(!elements.has(id),id);
+    const el=new Element(tag);
+    el.hidden=attrs.includes('hidden');
+    elements.set(id,el);
+  }
+  const get=id=>elements.get(id);
+  const document={
+    documentElement:new Element('html'), getElementById:get, createElement:tag=>new Element(tag),
+    createTextNode:s=>Object.assign(new Element('text'),{textContent:s}),
+    addEventListener:(key,fn)=>{events[key]=fn;}
+  };
+  const context=Object.assign(vm.createContext(vm.constants.DONT_CONTEXTIFY),{
+    document, location:{protocol:file?'file:':'http:',search}, URLSearchParams, AbortController,
+    history:{replaceState:noop}, localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
+    requestAnimationFrame:()=>1, matchMedia:()=>({matches:!motion,addEventListener:noop}),
+    getComputedStyle:()=>({fontFamily:'sans-serif'}), addEventListener:noop,
+    setTimeout:()=>1, clearTimeout:noop, performance:{now:()=>0},
+    speechSynthesis:{
+      getVoices:()=>['en-US','zh-CN','zh-TW'].map(lang=>({lang,localService:true})),
+      speak:u=>{ spoken.push(u.text); u.onend(); }, cancel:noop
+    },
+    SpeechSynthesisUtterance:class {constructor(text){this.text=text;}},
+    fetch:async (url,options)=>{
+      requests.push([url,options]);
+      return {ok:status===200,status,headers:{get:()=>null},text:async()=>JSON.stringify(body)};
+    }
+  });
+  context.window=context;
+  const evaluate=source=>vm.runInContext(source,context);
+  await script.runInContext(context);
+  const click=id=>get(id).onclick();
+  const change=lang=>{get('locale').value=lang;get('locale').onchange();};
+  function hide(id) {
+    const input=get('reviewList').children.map(row=>row.firstChild).find(box=>box.id==='show-'+id);
+    assert(input,'Missing preview for '+id);
+    input.checked=false;
+    input.onchange();
+  }
+  function playAll() {
+    const scenes=[];
+    for(let i=0;i<12;i++) {
+      evaluate('jump('+i+',true); for(let j=1;j<data.captions[index].length;j++) cue(j); elapsed=3; paint(0); settle()');
+      scenes.push(get('camera').textContent);
+    }
+    evaluate('finish(); poster()');
+    assert.doesNotMatch([...scenes,...spoken,...printed].join(' '),/undefined|null|NaN|Infinity|\{\w+\}/);
+    return scenes;
+  }
+  return {get, click, change, hide, playAll, spoken, printed, storage, requests, evaluate, events};
+}
+
+test('S1 letter projection, main entry, default locale and three aligned dictionaries', async () => {
+  assert.deepEqual(summary.letter.quotes,letter.quotes.slice(0,2));
+  assert.doesNotMatch(JSON.stringify(summary),/Unused line|Excluded metadata/);
+  const app={location:{search:''},localStorage:{getItem:()=>null,setItem() {}}};
+  vm.runInNewContext(read('public/i18n.js'),{window:app, URLSearchParams});
+  const i18n=app.LetterI18n;
+  assert.equal(i18n.getLang(),'en');
+  for (const [lang,label] of [['en','Year in AI'],['zh','一键回顾'],['zh-TW','一鍵回顧']]) {
+    i18n.setLang(lang);
+    assert.equal(i18n.t('nav.recap'),label);
+    assert.deepEqual(Object.keys(i18n.DICT[lang]).sort(),Object.keys(i18n.DICT.en).sort());
+  }
+  assert.match(read('public/index.html'), /id="recapBtn"[^>]*href="\/recap-demo.html"/);
+  const home=read('public/app.js');
+  const entry={};
+  const sync=home.slice(home.indexOf('function syncLangButtons('),home.indexOf('function openWelcome('));
+  for(const lang of ['en','zh','zh-TW']) {
+    vm.runInNewContext(sync+'; syncLangButtons(lang)',{
+      lang, document:{querySelectorAll:()=>[]}, $:id=>id==='recapBtn'?entry:null
+    });
+    assert.equal(entry.href,'/recap-demo.html?lang='+lang);
+  }
+  const p=await player();
+  for(const group of ['copy','topicNames']) {
+    const dict=p.evaluate(group);
+    for(const [key,variants] of Object.entries(dict)) {
+      assert.equal(variants.length,3,key);
+      const slots=v=>v.match(/\{\w+\}/g)?.sort() || [];
+      for(const v of variants) {
+        assert(v.trim(),key);
+        assert.deepEqual(slots(v),slots(variants[0]),key);
+      }
+    }
+  }
+  assert.equal(p.evaluate('lang'),'en');
+  assert.equal(p.requests.length,1);
+  assert.equal(p.requests[0][0],'./stats.json');
+  assert.equal(p.requests[0][1].cache,'no-store');
+  assert.equal(p.requests[0][1].mode,'same-origin');
+  assert.equal(p.evaluate('data'),null);
+  assert.equal(p.spoken.length,0);
+});
+
+test('all scenes use engine counts, local time, reviewed letter and translated topics',async()=>{
+  const p=await player({search:'?lang=zh',motion:true});
+  assert.equal(p.evaluate('lang'),'zh-CN');
+  p.change('en');
+  assert.equal(p.get('sample').textContent,'LOCAL');
+  assert.match(p.get('source').textContent,/Asia\/Taipei/);
+  p.click('start');
+  assert.match(p.get('reviewList').textContent,/Jan 2.*how to test/);
+  assert.equal(p.spoken.length,0);
+  p.click('approve');
+  const scenes=p.playAll();
+  assert.match(scenes[0],/2024/);
+  assert.match(scenes[1],/3.*About 3 conversations/);
+  assert.match(scenes[2],/50%.*Codex/);
+  assert.match(scenes[3],/January.*2/);
+  assert.match(scenes[4],/3.*1.*Your messages by month/);
+  assert.match(scenes[5],/00:00.*67%/);
+  assert.match(scenes[6],new RegExp(String(summary.totalCharacters)));
+  assert.match(scenes[7],/Testing/);
+  assert.match(scenes[8],/how to test.*what.*music/);
+  assert.match(scenes[9],/Orchard.*Plant a tree/);
+  assert.match(scenes[10],/Apple blossoms.*Lemon blossoms.*gardener/);
+  assert.match(scenes[11],/The Planter.*grow.*2025.*harvest/);
+  assert.match(p.printed.join(' '),/LOCAL.*2024.*The Planter.*harvest/);
+  assert.doesNotMatch([...scenes,...p.spoken,...p.printed].join(' '),/Mira|Wayfinder|2026|Fictional data|DEMO/);
+  for (const [lang,topic] of [['zh-CN','测试'],['zh-TW','測試']]) {
+    p.change(lang);
+    assert(p.playAll()[7].includes(topic));
+    assert.equal(p.storage.get('neon.recap-demo.language'),lang);
+  }
+});
+
+test('preview gates playback and redacts scenes, speech, replay, locale changes and poster', async()=>{
+  const p=await player();
+  p.click('start');
+  p.events.keydown({code:'Space',target:p.get('reviewTitle')});
+  assert.equal(p.evaluate('playing'),false);
+  p.click('back');
+  assert.equal(p.evaluate('data'),null);
+  p.click('start');
+  for(const id of ['first','theme','sentence','quote1','portrait','nextWish','award','comment','clientNames','topics']) p.hide(id);
+  p.click('approve');
+  assert.equal(p.get('reviewList').textContent,'');
+  const output=p.playAll();
+  assert.match(output[8],/Hidden.*music/);
+  assert.match(output[10],/Hidden.*Lemon blossoms/);
+  p.click('again');
+  p.change('zh-TW');
+  output.push(...p.playAll());
+  assert.doesNotMatch([...output,...p.spoken,...p.printed].join(' '), /how to test|Jan 2|Orchard|Plant a tree|Apple blossoms|gardener|harvest|Planter|Room to grow|Codex|Testing/);
+  p.click('privacy');
+  assert.equal(p.evaluate('approved'),false);
+  assert.equal(p.get('subtitle').textContent,'');
+  assert.doesNotMatch(p.get('camera').textContent,/blossoms/);
+  p.hide('last');
+  p.click('approve');
+  assert.doesNotMatch(p.playAll()[8],/music/);
+});
+
+test('offline file choice, identical questions, no letter and no accidental demo fields',async()=>{
+  const p=await player({file:true,saved:'zh-TW'});
+  assert.equal(p.requests.length,0);
+  assert.equal(p.evaluate('lang'),'zh-TW');
+  p.change('en');
+  assert.match(p.get('source').textContent,/Fictional/);
+  const s=buildRecapStats([rows[0]],{year});
+  const file=p.get('statsFile');
+  file.files=[{size:123,text:async()=>JSON.stringify(s)}];
+  file.onchange();
+  await new Promise(resolve=>setImmediate(resolve));
+  p.click('start');
+  assert.match(p.get('reviewList').textContent,/First question \/ Last question/);
+  p.hide('first');
+  p.click('approve');
+  const scenes=p.playAll();
+  assert.match(scenes[2],/100%/);
+  assert.doesNotMatch(scenes[8],/how to test/);
+  assert.doesNotMatch(scenes.join(' '),/Wayfinder|Mira|Access|2026/);
+  assert.match(scenes[9],/No letter/);
+});
+
+test('valid empty, assistant-only and many-client summaries never fall back to mock counts',async()=>{
+  for(const messages of [[],[rows[1]],Array.from({length:9},(_,i)=>message('test',rows[0].timestamp,'unknown'+i))]) {
+    const p=await player({body:buildRecapStats(messages,{year}),motion:true});
+    assert.equal(p.evaluate('source'),'loaded');
+    p.click('start');
+    p.click('approve');
+    const scenes=p.playAll();
+    assert.doesNotMatch(scenes.join(' '),/Mira|Wayfinder|unknown/);
+    if(messages.length===9) assert.match(scenes[2],/Others/);
+    else assert.match(scenes[5],/No data/);
+  }
+});
+
+test('404 and malformed summaries are explicitly marked as demo through export',async()=>{
+  for(const options of [{status:404},{body:{...summary,hourly:[1]}},{body:{...summary,totalMessages:123}}]) {
+    const p=await player(options);
+    assert.equal(p.get('sample').textContent,'DEMO');
+    assert.match(p.get('source').textContent,/fictional/);
+    p.click('start');
+    p.hide('first');
+    p.click('approve');
+    const scenes=p.playAll();
+    assert.match(scenes[0],/Mira/);
+    assert.match(scenes[8],/Hidden/);
+    assert.match(p.printed.join(' '),/DEMO/);
+  }
+});
+
+test('full timeline completes, one field can be changed after replay and the poster is regenerated',async()=>{
+  const p=await player({search:'?lang=en'});
+  p.click('start');
+  p.click('approve');
+  p.evaluate('for(let i=0;i<=1500 && !ended;i++) frame(i*100)');
+  assert.equal(p.evaluate('ended'),true);
+  assert.match(p.spoken.join(' '),/Orchard.*Apple blossoms.*harvest/);
+  p.click('again');
+  p.click('privacy');
+  p.hide('nextWish');
+  p.click('approve');
+  p.change('zh-TW');
+  assert.equal(p.storage.get('year_letter_ui_lang'),'zh-TW');
+  p.evaluate('jump(11); finish(); poster()');
+  assert.match(p.printed.join(' '),/The Planter/);
+  assert.doesNotMatch(p.printed.join(' '),/harvest/);
+});
+
+test('metadata-only prompts and reviewed excerpt aliases use no demo content',async()=>{
+  const body=buildRecapStats([{client:'Codex',role:'user',length:300,timestamp:Date.UTC(year,4)}],{year});
+  body.letter={annualTheme:'Exploration',letterQuotes:['First','Second'],portrait:'Curious',nextYearWish:'Keep going'};
+  const p=await player({body});
+  p.click('start');
+  assert.doesNotMatch(p.get('reviewList').textContent,/First question|Last question/);
+  p.click('approve');
+  const scenes=p.playAll();
+  assert.match(scenes[8],/No excerpt available/);
+  assert.match(scenes[9],/Exploration/);
+  assert.match(scenes[10],/First.*Second.*Curious/);
+  assert.match(scenes[11],/Keep going/);
+});

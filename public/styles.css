@@ -73,6 +73,7 @@ header.site-header {
 
 .nav-wrap {
   max-width: 1220px;
+  flex-wrap: wrap;
   margin: 0 auto;
   padding: 10px 18px;
   display: flex;
@@ -152,7 +153,11 @@ header.site-header {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  flex-wrap: wrap;
+  max-width: 100%;
+  justify-content: center;
 }
+#recapBtn { text-decoration: none; color: var(--accent); }
 
 .status-pill {
   display: inline-flex;

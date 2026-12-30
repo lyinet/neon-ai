@@ -17,6 +17,7 @@ __pycache__/
 
 # 个人 AI 记忆语料、导入记录、私密设置与生成的年度信件（绝不提交到仓库）
 data/
+/stats.json
 reports/
 imports/
 

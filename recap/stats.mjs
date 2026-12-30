@@ -12,10 +12,20 @@
  * @property {number} [length] Original Unicode code point count, including whitespace.
  * @property {string} [text] Required unless length is supplied. Only approved words can appear in excerpts.
  *
+ * @typedef {object} RecapLetter Reviewed, pre-masked extracts only. Never pass a full letter.
+ * @property {string} [theme]
+ * @property {string} [sentence]
+ * @property {string[]} [quotes] First two lines in reading order.
+ * @property {string} [portrait]
+ * @property {string} [title]
+ * @property {string} [comment]
+ * @property {string} [wish]
+ *
  * @typedef {object} RecapOptions
  * @property {number} year Calendar year, always explicit.
  * @property {string} [timeZone] IANA zone, default UTC.
  * @property {string} [locale] Defaults to English. Also accepts zh, zh-CN and zh-TW.
+ * @property {RecapLetter} [letter] Optional reviewed highlights for the recap player.
  *
  * @typedef {ReturnType<typeof buildRecapStats>} RecapStats
  */
@@ -66,6 +76,14 @@ export const RECAP_LABELS = translations({
   timestamp: ["Time", "时间", "時間"],
   text: ["Masked excerpt", "脱敏摘录", "遮蔽後的摘錄"],
   annualTheme: ["Theme of the year", "年度主题", "年度主題"],
+  letter: ["Annual letter", "年度回顾信", "年度回顧信"],
+  theme: ["Theme", "主题", "主題"],
+  sentence: ["Theme in your letter", "主题解读", "主題解讀"],
+  quotes: ["Quotes", "金句", "金句"],
+  portrait: ["Portrait", "人物画像", "人物畫像"],
+  title: ["Title of the year", "年度称号", "年度稱號"],
+  comment: ["Portrait note", "画像评语", "畫像評語"],
+  wish: ["Next year’s wish", "明年寄语", "明年寄語"],
   letterQuotes: ["From your letter", "信件金句", "信件金句"],
   invalidYear: ["Specify a four-digit year.", "请指定四位数年份。", "請指定四位數年份。"],
   invalidZone: ["Unknown time zone.", "时区无效。", "時區無效。"],
@@ -261,7 +279,7 @@ function excerpt(question) {
  * @param {readonly RecapMessage[]} messages Full, unsampled input in any order.
  * @param {RecapOptions} options
  */
-export function buildRecapStats(messages, { year, timeZone = "UTC", locale = "en" }) {
+export function buildRecapStats(messages, { year, timeZone = "UTC", locale = "en", letter }) {
   const lang = language(locale);
   const labels = RECAP_LABELS[lang];
   if (!Number.isInteger(year) || year < 1000 || year > 9999) throw new RangeError(labels.invalidYear);
@@ -372,7 +390,21 @@ export function buildRecapStats(messages, { year, timeZone = "UTC", locale = "en
     nightOwlIndex: totalTurns ? 100 * periods.night / totalTurns : 0,
     hourly, periods, totalCharacters, keywords, turnsWithText,
     firstQuestion: excerpt(first), lastQuestion: excerpt(last),
+    letter: letter ? letterHighlights(letter) : null,
     annualTheme: /** @type {string | null} */ (null),
     letterQuotes: /** @type {string[]} */ ([]),
+  };
+}
+
+/** @param {RecapLetter} letter */
+function letterHighlights(letter) {
+  // Copy known scalar extracts only. Do not serialize the rest of a source object.
+  const line = (/** @type {unknown} */ value) =>
+    typeof value === "string" ? Array.from(value.trim()).slice(0, 140).join("") : "";
+  return {
+    theme: line(letter.theme), sentence: line(letter.sentence),
+    quotes: Array.isArray(letter.quotes) ? letter.quotes.slice(0, 2).map(line) : [],
+    portrait: line(letter.portrait), title: line(letter.title),
+    comment: line(letter.comment), wish: line(letter.wish),
   };
 }

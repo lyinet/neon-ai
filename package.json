@@ -38,6 +38,8 @@
   "files": [
     "dist/**",
     "public/**",
+    "recap-demo.html",
+    "recap/stats.mjs",
     "scripts/*.py",
     "skill/**",
     "start-mac.command",

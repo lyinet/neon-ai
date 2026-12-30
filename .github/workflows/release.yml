@@ -34,6 +34,9 @@ jobs:
           PKG_DIR="release/year-in-ai-letter-${TAG}"
           mkdir -p "$PKG_DIR"
           cp -r dist public scripts skill "$PKG_DIR/"
+          cp recap-demo.html "$PKG_DIR/"
+          mkdir -p "$PKG_DIR/recap"
+          cp recap/stats.mjs "$PKG_DIR/recap/"
           find "$PKG_DIR/scripts" -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
           find "$PKG_DIR/scripts" -name "*.pyc" -delete 2>/dev/null || true
           cp package.json package-lock.json .env.example README.md README.zh-CN.md CHANGELOG.md LICENSE \

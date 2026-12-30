@@ -109,6 +109,7 @@
 
       // 顶栏 6 个导航 Tab 与操作按钮
       "nav.letter": "阅读长信",
+      "nav.recap": "一键回顾",
       "nav.imports": "手动导入",
       "nav.archive": "记忆档案",
       "nav.history": "历史信件",
@@ -528,6 +529,7 @@
 
       // Header 6 Tabs & actions
       "nav.letter": "Letter",
+      "nav.recap": "Year in AI",
       "nav.imports": "Import",
       "nav.archive": "Archive",
       "nav.history": "History",
@@ -937,9 +939,27 @@
 
   var listeners = [];
 
+  // Older workshop strings still fall back to the Chinese dictionary.
+  DICT["zh-TW"] = Object.assign({}, DICT.zh, {
+    "app.pageTitle": "2026 歲末來信 · 私人手札工坊",
+    "app.brandTitle": "2026 歲末來信",
+    "app.brandSub": "私人手札工坊 · AI 記憶檔案",
+    "app.statusReady": "就緒",
+    "nav.letter": "閱讀長信",
+    "nav.recap": "一鍵回顧",
+    "nav.imports": "手動匯入",
+    "nav.archive": "記憶檔案",
+    "nav.history": "歷史信件",
+    "nav.settings": "設定",
+    "nav.guide": "引導",
+    "nav.newLetter": "產生新長信",
+    "nav.langSwitchAria": "切換介面語言"
+  });
+
   function normalizeLang(raw) {
     if (!raw) return null;
     var s = String(raw).trim().toLowerCase();
+    if (/^zh[-_](tw|hk|mo|hant)\b/.test(s)) return "zh-TW";
     if (s === "en" || s.indexOf("en-") === 0 || s.indexOf("en_") === 0) return "en";
     if (s === "zh" || s.indexOf("zh-") === 0 || s.indexOf("zh_") === 0) return "zh";
     return null;
@@ -968,7 +988,7 @@
     return null;
   }
 
-  var currentLang = readUrlLang() || readStoredLang() || "zh";
+  var currentLang = readUrlLang() || readStoredLang() || "en";
 
   function getLang() {
     return currentLang;
@@ -1033,14 +1053,14 @@
   function syncDocumentMeta() {
     if (typeof document === "undefined") return;
     if (document.documentElement) {
-      document.documentElement.lang = currentLang === "en" ? "en" : "zh-CN";
+      document.documentElement.lang = currentLang === "zh" ? "zh-CN" : currentLang;
       document.documentElement.setAttribute("data-ui-lang", currentLang);
     }
     document.title = t("app.pageTitle");
   }
 
   function setLang(nextLang) {
-    var normalized = normalizeLang(nextLang) || "zh";
+    var normalized = normalizeLang(nextLang) || "en";
     currentLang = normalized;
     try {
       if (typeof window !== "undefined" && window.localStorage) {
@@ -1077,11 +1097,12 @@
       return { name: "", description: "", badge: "" };
     }
     var preset = tpl.id && TEMPLATE_META[tpl.id];
-    if (preset && preset[currentLang]) {
+    var templateLang = currentLang === "zh-TW" ? "zh" : currentLang;
+    if (preset && preset[templateLang]) {
       return {
-        name: preset[currentLang].name,
-        description: preset[currentLang].description,
-        badge: preset[currentLang].badge,
+        name: preset[templateLang].name,
+        description: preset[templateLang].description,
+        badge: preset[templateLang].badge,
       };
     }
     var fallbackBadge = tpl.category || (currentLang === "en" ? "Custom Stationery" : "自定义信纸");
