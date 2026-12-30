@@ -30,7 +30,7 @@ test('loopback recap routes project playback fields and fall back only on missin
   assert.equal((await request({},'/stats.json','192.0.2.1')).status,403);
   assert.deepEqual(requested,[]);
   assert.equal((await request()).status,404);
-  assert.deepEqual(requested,[main,alt]);
+  assert.deepEqual(requested,[main,alt,path.join(root,'data/full-corpus.json')]);
   const stats=buildRecapStats([{client:'Codex',timestamp:Date.UTC(2025,2),role:'user',text:'test?'}],
     {year:2025,letter:{theme:'Spring',quotes:['Orchid'],wish:'Blossom'}});
   const reviewed={...stats.letter};

@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
+import { loadRecapStats } from "../recap/generate.mjs";
 
 // The main server may listen beyond the loopback interface. Keep the recap
 // local and same-origin even in that configuration.
@@ -33,6 +34,8 @@ function playerFields(value: unknown) {
   const letter = s.letter && typeof s.letter === "object" ? s.letter as Record<string, unknown> : null;
   const quotes = letter?.quotes ?? letter?.letterQuotes;
   return {
+    sampled: s.sampled === true, hoursUnavailable: s.hoursUnavailable === true,
+    clientsUnavailable: s.clientsUnavailable === true, conversationsUnavailable: s.conversationsUnavailable === true,
     year: s.year, timeZone: scalar(s.timeZone), totalMessages: s.totalMessages,
     totalTurns: count(s.totalTurns), totalCharacters: count(s.totalCharacters),
     totalConversations: count(s.totalConversations), estimatedConversations: s.estimatedConversations === true,
@@ -71,20 +74,13 @@ export async function serveRecap(req: IncomingMessage, res: ServerResponse, root
     }
     return;
   }
-  for (const name of ["data/stats.json", "stats.json"]) {
-    const file = path.join(root, name);
-    try {
-      if (await fs.realpath(file) !== file) throw new Error();
-      const info = await fs.stat(file);
-      if (!info.isFile() || info.size > 1024 * 1024) throw new Error();
-      const stats = playerFields(JSON.parse(await fs.readFile(file, "utf8")));
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify(stats));
-      return;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      res.writeHead(422).end();
-      return;
-    }
+  try {
+    const locale = req.headers["x-recap-language"];
+    const input = await loadRecapStats(root,typeof locale === "string" ? locale : "en");
+    if (input === null) { res.writeHead(404).end(); return; }
+    const stats = playerFields(input);
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify(stats));
+  } catch {
+    res.writeHead(422).end();
   }
-  res.writeHead(404).end();
 }

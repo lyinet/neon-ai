@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { fromCorpus } from '../recap/generate.mjs';
 import { buildRecapStats } from '../recap/stats.mjs';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
@@ -510,4 +511,36 @@ test('missing, failed and interrupted voices recover without stale playback',asy
   await settleAudio();
   assert.equal(r.audio.length,0);
   assert.equal(r.spoken.length,0);
+});
+
+test('scan sample coverage survives privacy preview, scenes, narration and PNG in all locales',async()=>{
+  const body=fromCorpus({year,byMonth:{'2024-02':[
+    {kind:'prompt',date:'2024-02-29',text:'how to test?',project:'fiction'}
+  ]}},'Annual theme: Clouds\n> Fictional line');
+  for(const [lang,label,missing] of [['en','SCAN SAMPLE','Time of day'],['zh-CN','扫描样本','缺少具体时刻'],['zh-TW','掃描樣本','缺少具體時間']]){
+    const p=await player({body,search:'?lang='+lang});
+    assert.equal(p.requests[0][1].headers['X-Recap-Language'],lang);
+    assert.equal(p.get('sample').textContent,label);
+    p.click('start');
+    assert.match(p.get('reviewList').textContent,/Clouds/);
+    p.hide('quote1');
+    p.click('approve');
+    const scenes=p.playAll();
+    assert(scenes[5].includes(missing));
+    assert.doesNotMatch(scenes[2]+scenes[5],/100%|00:00/);
+    assert(p.printed.some(text=>text.includes(label)));
+    assert.doesNotMatch([...scenes,...p.printed,...p.spoken].join(' '),/Fictional line|fiction|00:00/);
+  }
+});
+
+test('missing local runtime shows an actionable localized message and keeps captions',async()=>{
+  for(const lang of ['en','zh-CN','zh-TW']) {
+    const p=await player({config:localConfig('pokka-mini'),search:'?lang='+lang,noBrowser:true,
+      speech:()=>({ok:false,status:503,json:async()=>({runtime:'pokka'})})});
+    p.click('start');p.click('approve');
+    await settleAudio();
+    assert.match(p.get('notice').textContent,/pip install pokka-tts/);
+    assert.equal(p.evaluate('activeVoice'),null);
+    assert(p.get('subtitle').textContent);
+  }
 });

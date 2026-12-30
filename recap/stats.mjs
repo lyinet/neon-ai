@@ -193,7 +193,7 @@ const publicClients = new Map([
 const isoDateTime = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/i;
 
 /** @param {number|string} value */
-function instant(value) {
+export function instant(value) {
   if (typeof value === "number") {
     return Number.isInteger(value) && Math.abs(value) <= 8640000000000000 ? value : NaN;
   }

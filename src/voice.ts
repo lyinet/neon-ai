@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
-import { promises as fs } from "node:fs";
+import { promises as fs, createReadStream } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -11,7 +11,7 @@ type Source = Model | "browser" | "custom";
 type Settings = {
   source: Source, revision: string, name: string, endpoint: string, voice: string, secret: string
 };
-type Job = { state: "downloading" | "failed" | "installed" | "missing" | "unknown", received: number, total: number, repo: string };
+type Job = { state: "downloading" | "failed" | "installed" | "missing" | "unknown" | "paused", received: number, total: number, repo: string };
 const empty: Settings = { source: "browser", revision: "", name: "", endpoint: "", voice: "", secret: "" };
 const isModel = (id: string): id is Model => models.some(key => key === id);
 const validRepo = (s: string) => /^[\w-]{1,64}\/[\w-][\w.-]{0,95}$/.test(s) && !s.includes("..");
@@ -57,54 +57,146 @@ async function hubJson(route: string) {
   return JSON.parse((await bounded(result, 2 * MiB)).toString("utf8"));
 }
 
-// Only an exact, unique public repository name can be resolved automatically.
-// Pin a revision, stream data files only, and publish the whole directory atomically.
-async function install(dir: string, id: Model, job: Job) {
-  const stage = path.join(dir, "." + randomUUID());
+type HubFile = { rfilename:string, size:number, blobId?:string, lfs?:{sha256:string} };
+type Plan = { repo:string, sha:string, files:HubFile[] };
+const pokka = "bgub/pokka";
+const partial = (dir:string,id:Model) => path.join(dir,"." + id + ".partial");
+const safeName = (name:string) => typeof name === "string" && name.length <= 200 &&
+  name.split("/").every(part => /^[\w-][\w.-]*$/.test(part) && !part.endsWith(".")) &&
+  /\.(?:json|txt|model|safetensors|onnx|onnx_data|onnx\.data|tokens|vocab|npy|npz|gguf|tiktoken)$/i.test(name);
+
+function planFor(repo:string, info:{sha:string, siblings:HubFile[]}):Plan {
+  if (!/^[a-f0-9]{40}$/.test(info.sha)) throw Error();
+  let files = info.siblings.filter(f => safeName(f.rfilename));
+  // A multi-variant repository may ship full-size and Mini weights side by side.
+  const mini = /^(?:pokka[-_.]?)?mini\//i;
+  if (repo === pokka && files.some(f => mini.test(f.rfilename) && /\.(onnx|safetensors|gguf)$/.test(f.rfilename))) {
+    files = files.filter(f => mini.test(f.rfilename) || (!f.rfilename.includes("/") && !/\.(onnx|safetensors|gguf)$/.test(f.rfilename)));
+  }
+  const names = new Set(files.map(f => f.rfilename));
+  const supported = files.some(({rfilename:n}) =>
+    (n.endsWith(".onnx") && names.has(n + ".json")) ||
+    (n.endsWith(".safetensors") && names.has(path.posix.join(path.posix.dirname(n),"config.json"))) ||
+    (repo === pokka && /\.(onnx|safetensors|gguf)$/.test(n)));
+  if (!supported || files.length > 100 || new Set(files.map(f=>f.rfilename.toLowerCase())).size !== files.length) throw Error();
+  let total = 0;
+  for (const f of files) {
+    if (!Number.isSafeInteger(f.size) || f.size <= 0 || (total += f.size) > 512 * MiB) throw Error();
+    if (f.lfs && !/^[0-9a-f]{64}$/.test(f.lfs.sha256)) throw Error();
+    if (!f.lfs && f.blobId && !/^[0-9a-f]{40}$/.test(f.blobId)) throw Error();
+    if (!f.lfs && !f.blobId && (f.size > MiB || /\.(safetensors|onnx|gguf)$/.test(f.rfilename))) throw Error();
+  }
+  return {repo,sha:info.sha,files:files.map(({rfilename,size,blobId,lfs})=>({rfilename,size,blobId,lfs}))};
+}
+
+async function fileSize(file:string) {
   try {
-    if (!job.repo) {
-      const rows: {id: string}[] = await hubJson("?search=" + id.split("-")[0] + "&limit=100");
-      const matches = rows.filter(r => validRepo(r.id) &&
-        r.id.split("/")[1].toLowerCase().replace(/[-_.]/g, "") === id.replaceAll("-", ""));
-      if (matches.length !== 1) { job.state = "unknown"; return; }
-      job.repo = matches[0].id;
+    const st = await fs.lstat(file);
+    if (!st.isFile() || st.nlink !== 1) throw Error();
+    return st.size;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return 0;
+    throw e;
+  }
+}
+
+// Resume only against the exact same repository, commit and manifest. Rehash
+// the saved prefix, including the Git blob header for non-LFS files.
+async function transfer(stage:string, plan:Plan, f:HubFile, job:Job) {
+  const file = path.join(stage,f.rfilename);
+  await fs.mkdir(path.dirname(file),{recursive:true,mode:0o700});
+  if (await fs.realpath(path.dirname(file)) !== path.dirname(file)) throw Error();
+  const expected = f.lfs?.sha256 ?? f.blobId;
+  const digest = () => f.lfs ? createHash("sha256") : createHash("sha1").update("blob " + f.size + "\0");
+  let offset = await fileSize(file);
+  let hash = digest();
+  if (offset > f.size || (offset && !expected)) {
+    await fs.unlink(file);
+    offset = 0;
+  }
+  if (offset) {
+    for await (const bytes of createReadStream(file)) hash.update(bytes);
+    if (offset === f.size) {
+      if (hash.digest("hex") === expected) { job.received += offset; return; }
+      await fs.unlink(file);
+      offset = 0;
+      hash = digest();
     }
-    const info: {sha: string, siblings: {rfilename: string, size: number, lfs?: {sha256: string}}[]} =
-      await hubJson("/" + job.repo + "?blobs=true");
-    if (!/^[a-f0-9]{40}$/.test(info.sha)) throw Error();
-    const files = info.siblings.filter(f => /^[\w-][\w.-]*\.(json|txt|model|safetensors|onnx|tokens|vocab|npy)$/i.test(f.rfilename));
-    const names = new Set(files.map(f => f.rfilename));
-    const supported = files.some(f => f.rfilename.endsWith(".safetensors") && names.has("config.json") ||
-      f.rfilename.endsWith(".onnx") && names.has(f.rfilename + ".json"));
-    if (files.length > 80 || !supported) throw Error();
-    for (const file of files) {
-      if (!Number.isSafeInteger(file.size) || file.size <= 0) throw Error();
-      job.total += file.size;
-    }
-    if (job.total > 512 * MiB) throw Error();
-    await fs.mkdir(stage, {mode: 0o700});
-    for (const file of files) {
-      const response = await fetch(hub + "/" + job.repo + "/resolve/" + info.sha + "/" + file.rfilename,
-        {signal: AbortSignal.timeout(300000)});
-      const handle = await fs.open(path.join(stage, file.rfilename), "wx", 0o600);
-      const before = job.received;
-      const hash = createHash("sha256");
-      try {
-        await bounded(response, file.size, async bytes => {
-          await handle.writeFile(bytes);
-          hash.update(bytes);
-          job.received += bytes.length;
-        });
-        if (job.received - before !== file.size || (file.lfs && hash.digest("hex") !== file.lfs.sha256)) throw Error();
-      } finally { await handle.close(); }
-    }
-    await fs.writeFile(path.join(stage, ".installed"), JSON.stringify({...job,state:"installed"}), {mode:0o600});
-    await fs.rename(stage, path.join(dir, id));
+  }
+  const before = job.received;
+  job.received += offset;
+  const headers:Record<string,string> = {"Accept-Encoding":"identity"};
+  if (offset) headers.Range = "bytes=" + offset + "-";
+  const response = await fetch(hub + "/" + plan.repo + "/resolve/" + plan.sha + "/" + f.rfilename,
+    {headers,signal:AbortSignal.timeout(300000)});
+  if (response.status === 200) {
+    // Some CDNs ignore Range. Replace the prefix instead of appending a full file.
+    offset = 0;
+    job.received = before;
+    hash = digest();
+  } else if (response.status !== 206 || !offset ||
+      response.headers.get("content-range") !== "bytes " + offset + "-" + (f.size-1) + "/" + f.size) {
+    await response.body?.cancel();
+    throw Error();
+  }
+  const handle = await fs.open(file, offset ? "a" : "w", 0o600);
+  try {
+    await bounded(response, f.size-offset, async bytes => {
+      await handle.writeFile(bytes);
+      hash.update(bytes);
+      job.received += bytes.length;
+    });
+  } finally { await handle.close(); }
+  if (job.received-before !== f.size) throw Error();
+  if (expected && hash.digest("hex") !== expected) {
+    await fs.unlink(file);
+    job.received = before;
+    throw Error();
+  }
+}
+
+async function install(dir:string,id:Model,job:Job) {
+  const stage = partial(dir,id);
+  try {
+    if (!job.repo) { job.state = "unknown"; return; }
+    const plan = planFor(job.repo,await hubJson("/" + job.repo + "?blobs=true"));
+    job.total = plan.files.reduce((sum,f)=>sum + f.size,0);
+    const marker = path.join(stage,".plan");
+    const manifest = JSON.stringify(plan);
+    if (await fs.realpath(dir) !== dir) throw Error();
+    const previous = await fs.lstat(stage).catch(()=>null);
+    if (previous && !previous.isDirectory()) throw Error();
+    const matching = previous && await fileSize(marker) <= 2 * MiB &&
+      await fs.readFile(marker,"utf8").catch(()=>"") === manifest;
+    if (previous && !matching) await fs.rm(stage,{recursive:true,force:true});
+    await fs.mkdir(stage,{recursive:true,mode:0o700});
+    if (!matching) await fs.writeFile(marker,manifest,{mode:0o600,flag:"wx"});
+    for (const file of plan.files) await transfer(stage,plan,file,job);
+    if (job.received !== job.total) throw Error();
+    await fs.writeFile(path.join(stage,".installed"),JSON.stringify({...job,state:"installed",sha:plan.sha}),{mode:0o600});
+    await fs.rename(stage,path.join(dir,id));
     job.state = "installed";
   } catch {
     job.state = "failed";
-    await fs.rm(stage, {recursive:true, force:true}).catch(() => {});
   }
+}
+
+async function interrupted(dir:string,id:Model):Promise<Job> {
+  const stage = partial(dir,id);
+  try {
+    if (await fs.realpath(stage) !== stage) throw Error();
+    const marker = path.join(stage,".plan");
+    if (await fileSize(marker) > 2 * MiB) throw Error();
+    const saved:Plan = JSON.parse(await fs.readFile(marker,"utf8"));
+    if (!validRepo(saved.repo)) throw Error();
+    const plan = planFor(saved.repo,{sha:saved.sha,siblings:saved.files});
+    let total = 0, received = 0;
+    for (const f of plan.files) {
+      total += f.size;
+      received += Math.min(f.size,await fileSize(path.join(stage,f.rfilename)));
+    }
+    return {state:"paused",repo:plan.repo,received,total};
+  } catch { return {state:"missing",received:0,total:0,repo:""}; }
 }
 
 async function remoteSpeech(config: Settings, input: string, signal: AbortSignal) {
@@ -122,30 +214,35 @@ async function remoteSpeech(config: Settings, input: string, signal: AbortSignal
 
 // Reuse one offline process between adjacent cues. Text travels over stdin,
 // never in a command line. No network credentials or provider settings are inherited.
+class RuntimeError extends Error {}
 function localSpeaker(root: string, dir: string) {
   let current: ReturnType<typeof launch> | undefined;
   function launch(model: Model) {
     const child = spawn(process.platform === "win32" ? "python" : "python3",
-      ["-I","-u",path.join(root,"scripts","recap_voice.py"),path.join(dir,model)], {
+      ["-I","-X","utf8","-u",path.join(root,"scripts","recap_voice.py"),path.join(dir,model)], {
         stdio:["pipe","pipe","ignore"], windowsHide:true,
         env:{PATH:process.env.PATH, SystemRoot:process.env.SystemRoot, HF_HUB_OFFLINE:"1",
           TRANSFORMERS_OFFLINE:"1", HF_HUB_DISABLE_TELEMETRY:"1", OMP_NUM_THREADS:"1"}
       });
-    let pending: {resolve:(audio:Buffer)=>void, reject:()=>void} | undefined;
+    let pending: {resolve:(audio:Buffer)=>void, reject:(reason?:Error)=>void} | undefined;
     let idle: ReturnType<typeof setTimeout>;
-    function close() {
+    function close(reason?:Error) {
       clearTimeout(idle);
       if (current?.child === child) current = undefined;
-      pending?.reject();
+      pending?.reject(reason);
       pending = undefined;
       child.kill();
     }
-    child.once("error", close);
-    child.once("close", close);
-    child.stdin.on("error",close);
+    child.once("error", () => close(new RuntimeError("python")));
+    child.once("close", () => close());
+    child.stdin.on("error",()=>close());
     createInterface({input:child.stdout}).on("line", line => {
+      const issue = /^!runtime:(pokka|piper|transformers|format)$/.exec(line);
+      if (issue) return close(new RuntimeError(issue[1]));
       const audio = Buffer.from(line, "base64");
-      if (!pending || audio.length > 8 * MiB || audio.toString("ascii",0,4) !== "RIFF") return close();
+      if (!pending || audio.length <= 44 || audio.length > 8 * MiB ||
+          audio.toString("ascii",0,4) !== "RIFF" || audio.toString("ascii",8,12) !== "WAVE" ||
+          audio.readUInt32LE(4) + 8 !== audio.length) return close(new RuntimeError("format"));
       const item = pending;
       pending = undefined;
       idle = setTimeout(close,60000);
@@ -154,11 +251,12 @@ function localSpeaker(root: string, dir: string) {
     function speak(text:string, language:string, signal:AbortSignal) {
       if (pending || signal.aborted) throw Error();
       clearTimeout(idle);
-      signal.addEventListener("abort", close, {once:true});
+      const abort = () => close();
+      signal.addEventListener("abort", abort, {once:true});
       return new Promise<Buffer>((resolve,reject) => {
         pending = {resolve, reject};
         child.stdin.write(JSON.stringify({text,language}) + "\n");
-      }).finally(() => signal.removeEventListener("abort",close));
+      }).finally(() => signal.removeEventListener("abort",abort));
     }
     return {child, model, close, speak};
   }
@@ -197,7 +295,7 @@ export function createVoiceService(root:string, allowed:(req:IncomingMessage)=>b
     const job = jobs.get(id);
     if (job && job.state !== "installed") return job;
     try { return JSON.parse(await fs.readFile(path.join(dir,id,".installed"),"utf8")); }
-    catch { return {state:"missing",received:0,total:0,repo:""}; }
+    catch { return interrupted(dir,id); }
   }
   async function save(data: Record<string,unknown>) {
     if (saving) throw Error();
@@ -237,11 +335,12 @@ export function createVoiceService(root:string, allowed:(req:IncomingMessage)=>b
       }
       const data = await bodyOf(req);
       if (route === "/api/voice/download") {
-        const id = field(data.id,32), repo = field(data.repo,160);
+        const id = field(data.id,32), repo = field(data.repo ?? "",160) || (id==="pokka-mini" ? pokka : "");
         if (!isModel(id) || (repo && !validRepo(repo))) throw Error();
         await fs.mkdir(dir,{recursive:true,mode:0o700});
         const before = await status(id);
         if (before.state === "installed" || before.state === "downloading") return json(before);
+        if (jobs.get(id)?.state === "downloading") return json(jobs.get(id));
         if ([...jobs.values()].some(j=>j.state==="downloading")) throw Error();
         const job:Job = {state:"downloading",received:0,total:0,repo};
         jobs.set(id,job);
@@ -268,7 +367,10 @@ export function createVoiceService(root:string, allowed:(req:IncomingMessage)=>b
         clearTimeout(timer);
         res.off("close",stop);
       }
-    } catch {
+    } catch (error) {
+      if (!res.headersSent && error instanceof RuntimeError) {
+        return res.writeHead(503,{"Content-Type":"application/json"}).end(JSON.stringify({runtime:error.message}));
+      }
       if (!res.headersSent) res.writeHead(400).end();
     }
   };

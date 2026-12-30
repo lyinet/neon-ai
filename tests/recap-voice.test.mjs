@@ -16,7 +16,7 @@ const settings={revision:'',source:'custom',name:'Test',endpoint:'https://voice.
 async function fixture(t) {
   const root=await fs.mkdtemp(path.resolve('.test-voice-'));
   t.after(()=>fs.rm(root,{force:true,recursive:true}));
-  const route=createVoiceService(root,localRequest);
+  let route=createVoiceService(root,localRequest);
   async function request(suffix='',data,headers={}) {
     const req=Readable.from(data?[Buffer.from(JSON.stringify(data))]:[]);
     req.socket={remoteAddress:'127.0.0.1'};
@@ -39,7 +39,7 @@ async function fixture(t) {
     }
     assert.fail('Download did not settle');
   }
-  return {root,request,waitFor};
+  return {root,request,waitFor,restart(){ route=createVoiceService(root,localRequest); }};
 }
 const speech=(config,opts={})=>({text:'Approved caption',language:'en',revision:config.revision,source:config.source,...opts});
 
@@ -102,8 +102,6 @@ test('both repositories download real byte streams, check integrity and persist 
   const calls=[];
   t.mock.method(globalThis,'fetch',async url=>{
     calls.push(url);
-    if(url.includes('search=pokka')) return Response.json([{id:'lab/Pokka_Mini'}]);
-    if(url.includes('search=neutts')) return Response.json([{id:'a/NeuTTS-Mini-1'},{id:'b/neutts_mini_1'}]);
     if(url.includes('?blobs=true')) return Response.json({sha,siblings:[
       {rfilename:'model.onnx',size:weights.length,lfs:{sha256:createHash('sha256').update(valid?weights:'different').digest('hex')}},
       {rfilename:'model.onnx.json',size:2},{rfilename:'code.py',size:5},{rfilename:'../x.json',size:4}
@@ -124,23 +122,185 @@ test('both repositories download real byte streams, check integrity and persist 
   assert.equal(result.state,'installed');
   assert.equal(result.received,result.total);
   assert.equal(result.total,9);
-  assert.equal(result.repo,'lab/Pokka_Mini');
+  assert.equal(result.repo,'bgub/pokka');
+  assert.equal(calls[0],'https://huggingface.co/api/models/bgub/pokka?blobs=true');
   await request('/download',{id:second,repo:''});
   assert.equal((await waitFor(second)).state,'unknown');
   await request('/download',{id:second,repo:'lab/NeuTTS-Mini-1'});
   assert.equal((await waitFor(second)).state,'installed');
   assert(!calls.some(s=>s.includes('code.py')||s.endsWith('/x.json')));
-  assert.deepEqual((await fs.readdir(path.join(root,'data/recap-voice',model))).sort(),['.installed','model.onnx','model.onnx.json']);
-  // Local process fixture reads one line via stdin and exits. Never load real weights.
-  await fs.mkdir(path.join(root,'scripts'));
-  await fs.writeFile(path.join(root,'scripts','recap_voice.py'),`
-import base64,json,sys
-assert json.loads(sys.stdin.readline()) == {"text":"Approved caption","language":"en"}
-print(base64.b64encode(b"RIFFfixture").decode())
+  assert.deepEqual((await fs.readdir(path.join(root,'data/recap-voice',model))).sort(),['.installed','.plan','model.onnx','model.onnx.json']);
+  // Run the actual adapter in an isolated child. Only the model package is virtual.
+  await pythonFixture(root, `
+class Piper:
+    @classmethod
+    def load(cls, filename):
+        assert filename.endswith('model.onnx')
+        return cls()
+    def synthesize_wav(self, text, output):
+        assert text == 'Approved caption'
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(16000)
+        output.writeframes(bytes(320))
+sys.modules['piper'] = types.SimpleNamespace(PiperVoice=Piper)
 `);
   const before=calls.length;
   const audio=await request('/speech',speech(save));
   assert.equal(audio.code,200);
   assert.equal(audio.headers['Content-Type'],'audio/wav');
+  checkWave(audio.bytes,16000,320);
   assert.equal(calls.length,before);
+});
+
+const weights='mock-weights';
+function manifest(sha='b'.repeat(40)) {
+  return Response.json({sha,siblings:[
+    {rfilename:'mini/config.json',size:2,blobId:createHash('sha1').update('blob 2\0{}').digest('hex')},
+    {rfilename:'mini/model.onnx',size:weights.length,lfs:{sha256:createHash('sha256').update(weights).digest('hex')}},
+    {rfilename:'mini/loader.py',size:9},{rfilename:'../unsafe.json',size:7},
+    {rfilename:'large/model.onnx',size:1000000000}
+  ]});
+}
+
+test('byte progress, duplicate requests, process restart, validated Range and runtime advice',async t=>{
+  const {request,root,waitFor,restart}=await fixture(t);
+  const dir=path.join(root,'data/recap-voice',model);
+  const calls=[];
+  let controller;
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    calls.push(url);
+    if(url.endsWith('?blobs=true')) return manifest();
+    if(url.endsWith('/config.json')) return new Response('{}');
+    assert(url.endsWith('/mini/model.onnx'));
+    if(!controller) return new Response(new ReadableStream({start(c){
+      controller=c;
+      c.enqueue(Buffer.from('mock'));
+    }}));
+    assert.equal(options.headers.Range,'bytes=4-');
+    return new Response(weights.slice(4),{status:206,headers:{'content-range':'bytes 4-11/12'}});
+  });
+  const start=()=>request('/download',{id:model});
+  await start();
+  for(let i=0;i<100 && (await request()).data.models[model].received!==6;i++) await delay(3);
+  const job=(await start()).data;
+  assert.deepEqual([job.state,job.received,job.total],['downloading',6,14]);
+  assert.equal(calls.length,3);
+  assert.equal((await request('/download',{id:second,repo:'lab/other'})).code,400);
+  await assert.rejects(fs.stat(dir),{code:'ENOENT'});
+  controller.error(Error('simulated interruption'));
+  assert.equal((await waitFor(model)).state,'failed');
+  restart();
+  const paused=(await request()).data.models[model];
+  assert.deepEqual([paused.state,paused.received,paused.total],['paused',6,14]);
+  await start();
+  const result=await waitFor(model);
+  assert.equal(result.state,'installed');
+  assert.equal(result.received,14);
+  assert.equal(calls.length,5);
+  const file=path.join(dir,'mini/model.onnx');
+  assert.equal(await fs.readFile(file,'utf8'),weights);
+  if(process.platform!=='win32') assert.equal((await fs.stat(file)).mode&0o777,0o600);
+  restart();
+  assert.equal((await start()).data.state,'installed');
+  assert.equal(calls.length,5);
+  await pythonFixture(root, "sys.modules.update(pokka_tts=None, pokka=None, transformers=None)");
+  const saved=(await request('',{...settings,source:model,secret:''})).data;
+  const failure=await request('/speech',speech(saved));
+  assert.equal(failure.code,503);
+  assert.deepEqual(failure.data,{runtime:'pokka'});
+  await pythonFixture(root, `
+class Pokka:
+    def __init__(self, model_dir):
+        assert Path(model_dir).name == 'mini'
+        assert (Path(model_dir) / 'model.onnx').read_bytes() == b'mock-weights'
+    def synthesize(self, text, language):
+        assert (text,language) == ('虛擬字幕','zh-TW')
+        output=io.BytesIO()
+        with wave.open(output,'wb') as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(24000)
+            wav.writeframes(bytes(480))
+        return output.getvalue()
+sys.modules['pokka_tts'] = types.SimpleNamespace(Pokka=Pokka)
+`);
+  const resultAudio=await request('/speech',speech(saved,{text:'虛擬字幕',language:'zh-TW'}));
+  assert.equal(resultAudio.code,200);
+  checkWave(resultAudio.bytes,24000,480);
+  assert.equal(calls.length,5);
+});
+
+test('invalid ranges never append, corrupted prefix rejected, full fallback and new commit start clean',async t=>{
+  for(const scenario of ['badRange','badPrefix','ignoredRange','revision']) {
+    const {request,waitFor,root}=await fixture(t);
+    let attempt=0;
+    const ranges=[];
+    const mock=t.mock.method(globalThis,'fetch',async(url,options)=>{
+      if(url.endsWith('?blobs=true')) {
+        attempt++;
+        return manifest((scenario==='revision'&&attempt>1?'e':'d').repeat(40));
+      }
+      if(url.endsWith('.json')) return new Response('{}');
+      ranges.push(options.headers.Range);
+      if(attempt===1) return new Response(scenario==='badPrefix'?'junk':'mock');
+      if(attempt===2 && ['badRange','badPrefix'].includes(scenario)) {
+        const range=scenario==='badRange'?'bytes 1-8/12':'bytes 4-11/12';
+        return new Response(weights.slice(4),{status:206,headers:{'content-range':range}});
+      }
+      return new Response(weights);
+    });
+    const tryDownload=async()=>{ await request('/download',{id:model});return (await waitFor(model)).state; };
+    assert.equal(await tryDownload(),'failed');
+    if(['badRange','badPrefix'].includes(scenario)) assert.equal(await tryDownload(),'failed');
+    assert.equal(await tryDownload(),'installed');
+    assert.equal(ranges[1],scenario==='revision'?undefined:'bytes=4-');
+    if(scenario==='badPrefix') assert.equal(ranges[2],undefined);
+    assert.equal(await fs.readFile(path.join(root,'data/recap-voice',model,'mini/model.onnx'),'utf8'),weights);
+    mock.mock.restore();
+  }
+});
+
+async function pythonFixture(root, code) {
+  const scripts=path.join(root,'scripts');
+  await fs.mkdir(scripts,{recursive:true});
+  await fs.copyFile(path.resolve('scripts/recap_voice.py'),path.join(scripts,'adapter.py'));
+  await fs.writeFile(path.join(scripts,'recap_voice.py'),[
+    'import io, sys, os, types, runpy, wave',
+    'from pathlib import Path',
+    'assert os.environ["HF_HUB_OFFLINE"] == "1"',
+    'sys.stdin = io.StringIO(sys.stdin.readline())',code,
+    'runpy.run_path(str(Path(__file__).with_name("adapter.py")), run_name="__main__")'
+  ].join('\n'));
+}
+function checkWave(bytes,rate,size) {
+  assert.equal(bytes.toString('ascii',8,16),'WAVEfmt ');
+  assert.equal(bytes.readUInt16LE(20),1);
+  assert.equal(bytes.readUInt16LE(22),1);
+  assert.equal(bytes.readUInt32LE(24),rate);
+  assert.equal(bytes.readUInt16LE(34),16);
+  assert.equal(bytes.toString('ascii',36,40),'data');
+  assert.equal(bytes.readUInt32LE(40),size);
+  assert.equal(bytes.length,44+size);
+}
+
+test('unverified weights, unsafe paths and oversized bundles cannot be published',async t=>{
+  const {request,waitFor,root}=await fixture(t);
+  const emptyRepo=await request('/download',{id:second,repo:''});
+  assert.equal(emptyRepo.data.state,'unknown');
+  let manifestFile;
+  const mock=t.mock.method(globalThis,'fetch',async ()=>Response.json({sha:'a'.repeat(40),siblings:[manifestFile]}));
+  for(const settings of [
+    {rfilename:'model.onnx',size:10},
+    {rfilename:'model.onnx',size:513*1024*1024,lfs:{sha256:'0'.repeat(64)}},
+    {rfilename:'mini/../model.onnx',size:3,lfs:{sha256:'0'.repeat(64)}},
+    {rfilename:'model.onnx',size:3,lfs:{sha256:'invalid'}},
+    {rfilename:'model.py',size:7}
+  ]) {
+    manifestFile=settings;
+    await request('/download',{id:model,repo:''});
+    assert.equal((await waitFor(model)).state,'failed');
+  }
+  assert.equal(mock.mock.callCount(),5);
+  await assert.rejects(fs.stat(path.join(root,'data/recap-voice',model)),{code:'ENOENT'});
 });

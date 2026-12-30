@@ -104,3 +104,23 @@ test('download and progress polling preserve unsaved selection, key never return
   assert.equal(state.hasSecret,false);
   assert.equal(get('voiceClearRow').hidden,true);
 });
+
+test('interrupted downloads report actual bytes and resume against the same repository',async()=>{
+  const {cards,state,poll,requests,lang}=ui();
+  await tick();
+  const button=cards[0].querySelector('button');
+  await button.onclick();
+  state.models[ids[0]]={repo:'bgub/pokka',state:'paused',received:2097152,total:8388608};
+  await poll();
+  assert.equal(button.textContent,'Resume');
+  assert.equal(button.disabled,false);
+  assert.equal(cards[0].querySelector('progress').value,25);
+  assert.match(cards[0].querySelector('[data-state]').textContent,/25% · 2.0 MiB \/ 8.0 MiB/);
+  lang.setLang('zh');
+  assert.equal(button.textContent,'继续下载');
+  lang.setLang('zh-TW');
+  assert.equal(button.textContent,'繼續下載');
+  await button.onclick();
+  assert.equal(requests.at(-1).body.id,ids[0]);
+  assert.equal(requests.at(-1).body.repo,'');
+});

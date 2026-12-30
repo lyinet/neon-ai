@@ -363,6 +363,16 @@ const copy = {
   missing: ['No stats.json found. Showing fictional data.', '未找到 stats.json，当前为虚拟演示。', '找不到 stats.json，目前為虛構示範。'],
   offline: ['Fictional data. Choose stats.json to see your year.', '当前为虚拟演示。选择 stats.json 查看你的回顾。', '目前為虛構示範。選取 stats.json 查看你的回顧。'],
   invalid: ['Could not read stats.json. Showing fictional data.', '无法读取 stats.json，当前为虚拟演示。', '無法讀取 stats.json，目前為虛構示範。'],
+  scanLabel: ['SCAN SAMPLE','扫描样本','掃描樣本'],
+  scanSource: ['Local scan sample · {zone}', '本地扫描样本 · {zone}', '本機掃描樣本 · {zone}'],
+  scanNote: ['Counts cover dated records in the scan sample. Some text may be shortened.', '仅统计扫描样本中有日期的记录，部分文本可能已截短。', '僅統計掃描樣本中有日期的紀錄，部分文字可能已截短。'],
+  noHours: ['Time of day was not recorded.', '缺少具体时刻，无法统计时段。', '缺少具體時間，無法統計時段。'],
+  noClients: ['Source breakdown unavailable', '缺少逐条来源', '缺少逐筆來源'],
+  runtime_python: ['Install Python 3.10+ and the voice package listed in Settings.', '请安装 Python 3.10+ 和设置中列出的语音包。', '請安裝 Python 3.10+ 和設定中列出的語音套件。'],
+  runtime_pokka: ['Pokka needs a compatible runtime. In your Python environment run python -m pip install pokka-tts', 'Pokka 需要兼容的运行环境。请在应用的 Python 环境运行 python -m pip install pokka-tts', 'Pokka 需要相容的執行環境。請在應用程式的 Python 環境執行 python -m pip install pokka-tts'],
+  runtime_piper: ['Install Piper with python -m pip install piper-tts', '请运行 python -m pip install piper-tts 安装 Piper', '請執行 python -m pip install piper-tts 安裝 Piper'],
+  runtime_transformers: ['Check the model format and run python -m pip install transformers torch numpy', '请检查模型格式并运行 python -m pip install transformers torch numpy', '請檢查模型格式並執行 python -m pip install transformers torch numpy'],
+  runtime_format: ['Check that your local voice package supports this model format.', '请确认本地语音包支持该模型格式。', '請確認本機語音套件支援此模型格式。'],
   loaded: ['Local stats.json  ·  {zone}', '本地 stats.json  ·  {zone}', '本機 stats.json  ·  {zone}'],
   pick: ['Choose stats.json', '选择 stats.json', '選取 stats.json'],
   review: ['Privacy preview', '脱敏预览', '隱私預覽'],
@@ -531,7 +541,7 @@ const seconds = [7, 9, 11, 11, 11, 12, 10, 12, 11, 11, 13, 15];
 const last = chapters.length - 1;
 
 const yearOfRecap = () => report?.year ?? example.year;
-const sourceLabel = () => t(report ? 'local' : 'sample');
+const sourceLabel = () => t(report?.sampled ? 'scanLabel' : report ? 'local' : 'sample');
 const headingText = () => report ? yearOfRecap() + '   /   ' + t('app') : t('dedication', example);
 const count = n => Number.isSafeInteger(n) && n >= 0;
 
@@ -552,14 +562,14 @@ function readStats(s) {
   if (![year,messages,total,characters,conversations,active,longest].every(count) ||
       year < 1000 || year > 9999 || total > messages || active > Math.min(total,366) ||
       longest > active || conversations > messages || typeof timeZone !== 'string' ||
-      !Array.isArray(hourly) || hourly.length !== 24 || !hourly.every(count) || sum(hourly) !== total ||
+      !Array.isArray(hourly) || hourly.length !== 24 || !hourly.every(count) || sum(hourly) !== (s.hoursUnavailable === true ? 0 : total) ||
       !Array.isArray(s.monthly) || s.monthly.length !== 12 ||
       !s.monthly.every((m,i) => m.month === i+1 && count(m.messages) && count(m.turns) && m.turns <= m.messages) ||
       !Array.isArray(s.clients) || !s.clients.every(c => count(c.messages) && c.messages > 0) ||
       !Array.isArray(s.keywords)) throw new Error();
   const monthly = s.monthly.map(m => m.messages), monthlyTurns = s.monthly.map(m => m.turns);
   if (sum(monthly) !== messages || sum(monthlyTurns) !== total ||
-      sum(s.clients.map(c => c.messages)) !== messages) throw new Error();
+      sum(s.clients.map(c => c.messages)) !== (s.clientsUnavailable === true ? 0 : messages)) throw new Error();
   const date = new Intl.DateTimeFormat('en', {timeZone});
   const question = q => {
     if (!q || typeof q.timestamp !== 'string' || !Number.isFinite(Date.parse(q.timestamp))) return null;
@@ -581,9 +591,11 @@ function readStats(s) {
     comment:snippet(l.comment, 54), nextWish:snippet(l.wish ?? l.nextYearWish, 54)
   };
   return {
-    year, timeZone:date.resolvedOptions().timeZone, first:question(s.firstQuestion),
+    sampled:s.sampled===true, year, timeZone:date.resolvedOptions().timeZone, first:question(s.firstQuestion),
     last:question(s.lastQuestion), letter, clients, topics,
-    metrics:{total, messages, conversations, estimated:s.estimatedConversations === true,
+    metrics:{total, messages, conversations, hoursUnavailable:s.hoursUnavailable===true,
+      clientsUnavailable:s.clientsUnavailable===true, conversationsUnavailable:s.conversationsUnavailable===true,
+      estimated:s.estimatedConversations === true,
       active, longest, perDay:active ? Math.round(total/active) : 0, characters,
       books:Math.round(characters / charactersPerBook * 10)/10,
       monthly, monthlyTurns, month, high:monthly[month],
@@ -641,19 +653,19 @@ function story() {
   const {first,last:final,theme,sentence,quote1,quote2,portrait,award:title,comment,nextWish:wish}=values;
   const quotes=[quote1,quote2];
   const hiddenOrMissing = keys => t(keys.some(k=>hiddenItems.has(k)) ? 'hidden' : 'noLetter');
-  const conversationText = t(a.estimated?'estimated':'conversations',{n:number(a.conversations ?? 0)});
+  const conversationText = a.conversationsUnavailable ? '' : t(a.estimated?'estimated':'conversations',{n:number(a.conversations ?? 0)});
   const captions = [
-    report ? [yearOfRecap()+' · '+t('app'), t('ask')] : [t('hello',example)+' '+t('ask'),t('intro')],
+    report ? [yearOfRecap()+' · '+t('app'), t(report.sampled?'scanNote':'ask')] : [t('hello',example)+' '+t('ask'),t('intro')],
     report ? [t('totalSummary',{messages:number(a.messages),turns:number(a.total)}),conversationText]
       : [t('scaleA',{total:number(a.total)}), t('scaleB',a)],
-    !lead ? [placeholder('clientNames')] : report ?
+    !lead ? [placeholder('clientNames',a.clientsUnavailable?'noClients':'noData')] : report ?
       [t('clientShare',{lead:lead.name,share:percent(lead.share)}), t('clientCount',{n:a.clientCount})] :
       [t('sourceA',{lead:lead.name,share:percent(lead.share)}),
        t('sourceB',{lead:lead.name,second:second.name,pair:percent(lead.share+second.share)})],
     !a.high ? [t('noData')] : [t(report?'messagePeak':'peakA',{month,high:number(a.high),lift:a.lift+'%'}),values.peak],
     report ? [t('activity',a)] : [t('calendarA',a),
       t('calendarB',{from:dateText(a.begin),to:dateText(a.end),longest:a.longest})],
-    !a.total ? [t('noData')] : report ? [t('hourSummary',{hour,night:a.nightShare+'%'})] :
+    a.hoursUnavailable ? [t('noHours')] : !a.total ? [t('noData')] : report ? [t('hourSummary',{hour,night:a.nightShare+'%'})] :
       [t('nightA',{hour}),t('nightB',{night:a.nightShare+'%',
         ratio:(sum(a.hourly.filter((_,i)=>a.night(i)))*6/a.total).toFixed(1)})],
     report ? [t('charsSummary',{chars}),t('basis',{size})] : [t('bookA',{chars}),t('bookB',{size,books:a.books})],
@@ -1168,6 +1180,7 @@ function drawHours(c) {
   c.restore();
   flare(c,382,113,5);
   glow(c,212,422,201,'#02739259',.69);
+  if (stats.hoursUnavailable) return;
   const x=i=>35+i*(380/23);
   const baseline=443;
   for(let i=0;i<24;i++) {
@@ -1396,12 +1409,12 @@ function buildShot(index, data) {
       fit(heading(number(a.total),167,'center number giant'),number(a.total),6,105);
       center(t(report?'turns':'questions'),286,'ask');
       if (report) center(data.conversationText,342,'note accent');
-      stat(a.clientCount,'clients',27,503);
+      if (!a.clientsUnavailable) stat(a.clientCount,'clients',27,503);
       stat(a.perDay,'average',233,503);
       break;
     case 2:
       center(chapterName(2),91,'kicker gem ink');
-      if (!a.clients.length) { center(placeholder('clientNames'),310,'white'); break; }
+      if (!a.clients.length) { center(placeholder('clientNames',a.clientsUnavailable?'noClients':'noData'),310,'white'); break; }
       heading(percent(a.clients[0].share),271,'center stat ink');
       center(a.clients[0].name,337,'ink white');
       a.clients.slice(1).forEach((client,i) => {
@@ -1432,7 +1445,7 @@ function buildShot(index, data) {
       break;
     case 5:
       label('clock');
-      if (!a.total) { center(t('noData'),310,'white'); break; }
+      if (!a.total || a.hoursUnavailable) { center(t(a.hoursUnavailable?'noHours':'noData'),310,'white'); break; }
       heading(data.hour,127,'number');
       line(t('clockLabel'),224,'small');
       for (let i=0;i<24;i+=4) center(pad((i+12)%24)+':00',470,'mono small',8+i*(380/23),54);
@@ -1527,11 +1540,11 @@ const destinations=chapters.map((_,i)=>i===0?guide:i===last?{x:225,y:212,radius:
 const progressBars=[], chapterButtons=[];
 const nowInFilm=()=>sum(seconds.slice(0,index))+elapsed;
 
-function notice(message) {
+function notice(message,duration=3000) {
   clearTimeout(noticeTimer);
   $('notice').textContent=message;
   $('notice').hidden=false;
-  noticeTimer=setTimeout(()=>$('notice').hidden=true,3000);
+  noticeTimer=setTimeout(()=>$('notice').hidden=true,duration);
 }
 
 // The approved, translated captions are the only input to either renderer.
@@ -1568,6 +1581,10 @@ function prepare(text) {
     signal:controller.signal,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({source,revision,language:lang,text,consent:source==='custom'})
   }).then(async res=>{
+    if(res.status===503 && source!=='custom') {
+      const {runtime}=await res.json();
+      if(['python','pokka','piper','transformers','format'].includes(runtime)) return {runtime};
+    }
     if(!res.ok) return null;
     return audioContext.decodeAudioData(await res.arrayBuffer());
   }).catch(()=>null).finally(()=>clearTimeout(timer));
@@ -1576,6 +1593,7 @@ function prepare(text) {
 }
 async function playAudio(text) {
   const pending={};
+  let issue;
   utterance=pending;
   lastAccent=null;
   speechLimit=performance.now()+13000;
@@ -1587,6 +1605,7 @@ async function playAudio(text) {
     const clip=await prepare(text).promise;
     if(utterance!==pending) return;
     prepared=null;
+    issue=clip?.runtime;
     if(!clip || !Number.isFinite(clip.duration) || clip.duration<=0) throw Error();
     const node=audioContext.createBufferSource();
     node.buffer=clip;
@@ -1605,7 +1624,8 @@ async function playAudio(text) {
     clearPrepared();
     activeVoice=null;
     soundIcon();
-    notice(t(localVoice()?'fallback':'unavailable'));
+    if(issue) notice(t('runtime_'+issue),10000);
+    else notice(t(localVoice()?'fallback':'unavailable'));
     speakCue();
   }
 }
@@ -1728,7 +1748,7 @@ function translate() {
   $('locale').setAttribute('aria-label',t('language'));
   $('language').textContent=t('short');
   $('sample').textContent=source==='loading'?'…':sourceLabel();
-  $('source').textContent=t(source,{zone:report?.timeZone});
+  $('source').textContent=t(report?.sampled?'scanSource':source,{zone:report?.timeZone});
   $('pick').textContent=t('pick');
   $('pick').disabled=$('start').disabled=source==='loading';
   $('duration').textContent=t('duration',{count:chapters.length,time:timestamp(sum(seconds))});
@@ -1822,7 +1842,7 @@ function animateDetails(c,time,p) {
     const i=Math.min(a.month,Math.floor(p*20));
     flare(c,monthX(i),509-a.monthly[i]/(a.high || 1)*213,7+w*3);
   }
-  if(index===5) {
+  if(index===5 && !a.hoursUnavailable) {
     for(let i=a.nightStart;i<(report?18:14);i++) {
       const h=443-183*a.hourly[(12+i)%24]/(a.hourly[a.hour] || 1);
       glow(c,35+i*380/23,h,13+6*Math.sin(time*2+i),'#69efffaa');
@@ -2045,7 +2065,7 @@ function openReview() {
   $('review').hidden=false;
   $('reviewSource').textContent=yearOfRecap()+'   /   '+sourceLabel();
   $('reviewTitle').textContent=t('review');
-  $('reviewHint').textContent=t('reviewHint');
+  $('reviewHint').textContent=(report?.sampled?t('scanNote')+' ':'')+t('reviewHint');
   $('voiceConsent').checked=false;
   $('voiceConsentRow').hidden=voiceConfig?.source!=='custom';
   $('voiceConsentLabel').textContent=voiceConfig?.host ? t('consent',{host:voiceConfig.host}) : '';
@@ -2121,7 +2141,7 @@ async function loadStats(file) {
     } else if(location.protocol==='file:') {
       source='offline';
     } else {
-      const response=await fetch('./stats.json',{mode:'same-origin',credentials:'omit',
+      const response=await fetch('./stats.json',{mode:'same-origin',credentials:'omit',headers:{'X-Recap-Language':lang},
         cache:'no-store',redirect:'error',signal:controller.signal});
       if(response.status===404) source='missing';
       else {

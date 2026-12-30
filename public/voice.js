@@ -33,12 +33,15 @@
       const done = job.state === "installed", active = job.state === "downloading";
       const percent = job.total ? Math.min(99, Math.floor(100 * job.received / job.total)) : 0;
       if (active && !job.total) progress.removeAttribute("value");
-      else progress.value = done ? 100 : active ? percent : 0;
+      else progress.value = done ? 100 : percent;
+      const partial = job.received > 0 && !done && !active;
+      const size = bytes => (bytes / 1048576).toFixed(1) + ' MiB';
+      const meter = percent + '% · ' + size(job.received) + ' / ' + size(job.total);
       card.querySelector("[data-state]").textContent = t(job.state) +
-        (active && job.total ? " · " + percent + "%" : done ? " · " + job.repo : "");
+        ((active || partial) && job.total ? " · " + meter : done ? " · " + job.repo : "");
       button.disabled = busy || done;
       button.hidden = done;
-      button.textContent = t(["failed","unknown"].includes(job.state) ? "retry" : "download");
+      button.textContent = t(partial ? "resume" : ["failed","unknown"].includes(job.state) ? "retry" : "download");
       $("repo-" + id).disabled = active || done;
       if (job.state === "unknown") card.querySelector("details").open = true;
     }
@@ -49,12 +52,20 @@
     try {
       const next = await api();
       models = next.models;
+      if (feedback === "unavailable") message("");
       draw();
-    } catch { message("unavailable"); }
+    } catch {
+      message("unavailable");
+      timer = setTimeout(refresh, 3000);
+    }
   }
   function fill(data) {
     settings = data;
     models = data.models;
+    for (const id of Object.keys(models)) {
+      const job = models[id];
+      if (job.repo && !(id === 'pokka-mini' && job.repo === 'bgub/pokka')) $("repo-" + id).value = job.repo;
+    }
     source.value = data.source;
     $("voiceName").value = data.name;
     $("voiceEndpoint").value = data.endpoint;

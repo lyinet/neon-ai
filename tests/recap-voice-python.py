@@ -9,7 +9,8 @@ import unittest
 from unittest.mock import patch
 import wave
 
-renderer = runpy.run_path("scripts/recap_voice.py")["renderer"]
+adapter = runpy.run_path("scripts/recap_voice.py")
+renderer = adapter["renderer"]
 
 
 class OfflineAdapterTest(unittest.TestCase):
@@ -22,6 +23,43 @@ class OfflineAdapterTest(unittest.TestCase):
         (self.folder / "placeholder.onnx").touch()
         with self.assertRaises(ValueError):
             renderer(self.folder)
+
+    def test_pokka_native_offline(self):
+        (self.folder / ".installed").write_text('{"repo":"bgub/pokka"}')
+        mini = self.folder / "mini"
+        mini.mkdir()
+        (mini / "virtual.onnx").touch()
+        calls = []
+
+        def synthesize(text, language):
+            calls.append((text, language))
+            output = io.BytesIO()
+            with wave.open(output, "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(24000)
+                wav.writeframes(bytes(480))
+            return output.getvalue()
+
+        class Model:
+            @classmethod
+            def from_pretrained(cls, path, local_files_only=False, trust_remote_code=True):
+                calls.append((path, local_files_only, trust_remote_code))
+                return types.SimpleNamespace(synthesize=synthesize)
+
+        with patch.dict(sys.modules, pokka_tts=types.SimpleNamespace(PokkaTTS=Model)):
+            speak = renderer(self.folder)
+            audio = speak("Virtual caption", "en")
+            speak("虛擬旁白", "zh-TW")
+        self.assertEqual(calls, [(str(mini), True, False), ("Virtual caption", "en"), ("虛擬旁白", "zh-TW")])
+        with wave.open(io.BytesIO(audio), "rb") as wav:
+            self.assertEqual((wav.getnframes(), wav.getframerate()), (240, 24000))
+
+    def test_missing_native_runtime(self):
+        (self.folder / ".installed").write_text('{"repo":"bgub/pokka"}')
+        with patch.dict(sys.modules, pokka_tts=None, pokka=None):
+            with self.assertRaisesRegex(adapter["MissingRuntime"], "pokka"):
+                renderer(self.folder)
 
     def test_piper_pcm(self):
         model = self.folder / "voice.onnx"
