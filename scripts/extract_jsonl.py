@@ -3,7 +3,6 @@
 JSONL 明文目录、官方导出包(imports/)与加密客户端状态的只读扫描器。
 全部采用流式按行读取 + 关键字预过滤 + 单行体积保护，兼顾全量覆盖与极速运行。
 """
-import glob
 import json
 import os
 import pathlib

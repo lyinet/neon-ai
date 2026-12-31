@@ -54,7 +54,16 @@ test('single settings view, English startup and complete matching translations',
   assert.match(widget,/Pokka Mini[\s\S]*162 MB · Apache 2.0/);
   assert.match(widget,/NeuTTS Mini 1[\s\S]*81 MB/);
   assert.match(widget,/type="password" autocomplete="new-password"/);
+  assert.match(widget,/id="voiceDownloadSource"/);
+  assert.match(widget,/<option value="official" data-i18n="voice\.sourceOfficial">/);
+  assert.match(widget,/<option value="mirror" data-i18n="voice\.sourceMirror">/);
   assert.deepEqual([...widget.matchAll(/name="voiceSource" value="([^"]+)"/g)].map(m=>m[1]),['browser',...ids,'custom']);
+  assert.deepEqual([...widget.matchAll(/name="voiceMode" value="([^"]+)"/g)].map(m=>m[1]),['silent','voice','music']);
+  assert.match(widget,/id="voiceModeSilent"[^>]*checked/);
+  assert.doesNotMatch(widget,/id="voiceModeVoice"[^>]*checked/);
+  assert.doesNotMatch(widget,/id="voiceModeMusic"[^>]*checked/);
+  assert.match(widget,/<option value="official" data-i18n="voice\.sourceOfficial">/);
+  for(const [,key] of widget.matchAll(/data-i18n="(voice\.mode\w*)"/g)) assert(lang.DICT.en[key],key);
   assert.equal(lang.getLang(),'en');
   const keys=Object.keys(lang.DICT.en).sort();
   for(const locale of languages){
@@ -103,10 +112,26 @@ test('download and progress polling preserve unsaved selection, key never return
   await save();
   assert.equal(state.hasSecret,false);
   assert.equal(get('voiceClearRow').hidden,true);
+  assert.equal(state.mode,'silent');
+  assert.equal(get('voiceModeSilent').checked,true);
+  get('voiceModeVoice').checked=true;
+  get('voiceModeSilent').checked=false;
+  await save();
+  assert.equal(requests.at(-1).body.mode,'voice');
+  assert.equal(state.mode,'voice');
+  assert.equal(get('voiceModeVoice').checked,true);
+  assert.equal(get('voiceModeSilent').checked,false);
+  get('voiceModeMusic').checked=true;
+  get('voiceModeVoice').checked=false;
+  await save();
+  assert.equal(requests.at(-1).body.mode,'music');
+  assert.equal(state.mode,'music');
+  assert.equal(get('voiceModeMusic').checked,true);
+  assert.equal(get('voiceModeVoice').checked,false);
 });
 
 test('interrupted downloads report actual bytes and resume against the same repository',async()=>{
-  const {cards,state,poll,requests,lang}=ui();
+  const {get,cards,state,poll,requests,lang}=ui();
   await tick();
   const button=cards[0].querySelector('button');
   await button.onclick();
@@ -123,4 +148,8 @@ test('interrupted downloads report actual bytes and resume against the same repo
   await button.onclick();
   assert.equal(requests.at(-1).body.id,ids[0]);
   assert.equal(requests.at(-1).body.repo,'');
+  assert.equal(requests.at(-1).body.downloadSource,'official');
+  get('voiceDownloadSource').value='mirror';
+  await button.onclick();
+  assert.equal(requests.at(-1).body.downloadSource,'mirror');
 });

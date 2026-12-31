@@ -41,7 +41,7 @@
 
 ## ⚡ One-Line Install
 
-Requirements: **Node.js `>= 18`** (recommended `>= 20`) · **Python `>= 3.10`** (stdlib only — zero `pip install`).
+Requirements: **Node.js `>= 18`** (the test suite requires Node.js `>= 24`; see [Running Tests](#-running-tests)) · **Python `>= 3.10`** (stdlib only — zero `pip install`).
 
 ### macOS / Linux (One-Line Installer)
 
@@ -95,13 +95,13 @@ What actually matters at the end of a year is **what kept you awake at 2 AM, the
 
 ## 🎬 One-click animated recap
 
-**Year in AI** turns a year of conversations into 12 short chapters. See when you were most active, which tools you used and how your questions changed. Add excerpts from your letter to finish with a title and a theme for the year. The interface starts in English and remembers your choice of English, Simplified Chinese or Traditional Chinese.
+**Year in AI** turns a year of conversations into 16 short chapters running four to six minutes. See when you were most active, which tools you used, an annual token ledger (split by month, client and normalised model family, with cache reads listed separately from new input plus output), interaction totals (turns, sessions, assistant replies and tool actions), your rhythm and main tools, the projects you built, monthly memories and how your questions changed. Add excerpts from your letter to finish with a title and a theme for the year. The interface starts in English and remembers your choice of English, Simplified Chinese or Traditional Chinese.
 
-1. Open **Year in AI** in the app. When no manual stats file exists, the app builds `data/stats.json` from the existing local scan and matching letter. Scan samples are labelled. To use your own summary, open [recap-demo.html](./recap-demo.html) and select **Choose stats.json**. See [data and voice setup](./recap/README.md).
-2. Open **Privacy preview**. Uncheck anything you want to hide, then select **Play my recap**. Use the shield to review your choices again.
+1. Open **Year in AI** in the app. When no manual stats file exists, the app builds `data/stats.json` from the existing local scan and matching letter. For complete session, turn and tool-action counts, run `python3 scripts/recap_activity.py --year <year>` first (or `npm run recap:activity -- --year <year>`). Token usage has two modes: it prefers the local Magpie ledger and labels its source; if unavailable, it falls back to local session records and clearly labels them **partial coverage** in the app. To use your own summary, open [recap-demo.html](./recap-demo.html) and select **Choose stats.json**. See [data and voice setup](./recap/README.md).
+2. Open **Privacy preview**. Hide any individual item you want to omit (project cards, monthly cards, token usage, portrait, letter excerpts), then select **Play my recap**. Use the shield to review your choices again.
 3. At the end, select **Save poster (PNG)**. The 1080 × 1920 poster shows your message count, active days and longest streak. Your title, annual theme, comment and wish appear only when provided and approved.
 
-**Narration.** In **Settings → Recap voice**, keep local browser speech, download **Pokka Mini** from **bgub/pokka**, specify a compatible repository for **NeuTTS Mini 1**, or select an OpenAI-compatible speech service. Save and reopen the recap. Local models need a [compatible Python runtime](./recap/README.md). If unavailable, the player falls back to local browser speech or captions. The standalone file uses only local browser speech or captions.
+**Narration.** In **Settings → Recap voice**, pick **Recap narration mode**: **Silent · captions only** (default; the player shows each scene as a complete on-screen paragraph with the active sentence highlighted, with no voice and no automatic music), **Local voice narration** (includes soft background music) or **Background music only** (no voice; full on-screen text). Choose one narrator: local browser speech, **Pokka Mini** (**bgub/pokka**; verified offline with `python -m pip install pokka-tts`), **NeuTTS Mini 1** (**neuphonic/neutts-mini-1**, whose official repository needs Hugging Face authorization and ships GGUF files, so a trusted compatible export can override it), or an OpenAI-compatible speech service. Models download from the official Hugging Face source by default; an optional hf-mirror.com mirror can be selected. Save and reopen the recap. If a narrator is unavailable, playback switches to background music with full on-screen text. Background music is synthesised locally in the browser with Web Audio (no audio files, no network) and can be toggled from the player header or its chapter menu, where its volume is adjustable. Local models need a [compatible Python runtime](./recap/README.md).
 
 **Privacy.** Use pre-redacted excerpts. Unchecked items stay out of the animation, captions, narration and PNG. The browser creates the image locally. A custom voice service receives approved narration only with your consent for that playback. Review the PNG before sharing it.
 
@@ -138,6 +138,51 @@ What actually matters at the end of a year is **what kept you awake at 2 AM, the
     <td colspan="2" align="center">
       <img src="./docs/screenshots/stationery-workshop.jpg" width="96%" alt="Stationery Template Gallery and Multi-Provider AI settings" /><br />
       <sub><strong>Stationery Gallery · AI Magic Studio · 4-Role Multi-Provider Setup</strong><br />7 built-in Chinese & Western handwritten templates, AI custom style generation, and flexible Writer / Mapper / Template / Illustrator routing</sub>
+    </td>
+  </tr>
+</table>
+
+### 🖥️ App Walkthrough (English UI)
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/workshop-home-en.png" alt="Year-in-AI Letter workshop home with a synthetic sample letter" /><br />
+      <sub><strong>Workshop Home</strong><br />Synthetic sample letter on Vintage Kraft Stationery, with stationery switching and one-click actions</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/letter-preview-en.png" alt="Focused reading view of the English letter" /><br />
+      <sub><strong>Focus Reading View</strong><br />Distraction-free letter page with print, Markdown download and poster actions</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/settings-ai-models-en.png" alt="Multi-provider AI settings with searchable relay model list" /><br />
+      <sub><strong>Multi-Provider AI Settings</strong><br />Compatible relay URL, masked saved key status and a searchable list of fetched models (synthetic example)</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/recap-cover-en.png" alt="Year in AI recap cover with fictional demo data" /><br />
+      <sub><strong>Year in AI · Cover</strong><br />16-chapter recap with privacy preview and fictional demo data</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/recap-token-ledger-en.png" alt="Token ledger chapter of the Year in AI recap" /><br />
+      <sub><strong>Token Ledger Chapter</strong><br />Cache reads listed separately from new input + output, shown with fictional demo data</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/recap-rhythm-en.png" alt="Where you asked chapter of the Year in AI recap" /><br />
+      <sub><strong>Where You Asked</strong><br />Client share chapter in the animated recap (fictional demo data)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/recap-silent-subtitles-en.png" alt="Silent captions chapter of the Year in AI recap" /><br />
+      <sub><strong>Silent · Captions Only</strong><br />Default narration mode with full on-screen text and highlighted sentence (fictional demo data)</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/terminal-cli-en.png" alt="Terminal output of the npm test suite passing" /><br />
+      <sub><strong>Test Suite</strong><br /><code>npm test</code> passing in a terminal</sub>
     </td>
   </tr>
 </table>
@@ -279,6 +324,19 @@ npm run mcp
 ```
 
 </details>
+
+---
+
+## 🧪 Running Tests
+
+The test suite requires **Node.js `>= 24`**: `tests/*.test.mjs` import `src/*.ts` directly and rely on Node's built-in TypeScript type stripping (no extra loader or precompilation). Tests use synthetic fixtures and temporary local directories only; they never read real conversations or keys.
+
+```bash
+npm test                                  # run all tests/*.test.mjs
+python3 tests/recap-voice-python.py       # Python recap voice helper tests
+python3 tests/recap-activity-python.py    # Python recap activity aggregation tests
+npm run build                             # compile TypeScript into dist/
+```
 
 ---
 

@@ -8,6 +8,14 @@ import { fileURLToPath } from "node:url";
 import { neon as neonAi } from "@neon/ai-sdk-provider";
 import { generateText, streamText } from "ai";
 import { DEFAULT_MODEL, FALLBACK_MODEL, IMAGE_MODEL, MAP_MODEL } from "./env.js";
+import {
+  consumeSseStream,
+  createStreamWatchdog,
+  extractAnthropicDelta,
+  extractOpenAiChatDelta,
+  FIRST_TOKEN_CAP_SEC_DEFAULT,
+  normalizeFirstTokenTimeoutSec,
+} from "./stream-timeouts.js";
 
 export type ProviderType = "neon" | "openai" | "anthropic" | "custom" | "local-cli";
 export type RoleKey = "writer" | "mapper" | "template" | "image";
@@ -50,6 +58,7 @@ export interface AppSettings {
   defaultTemplateId: string;
   defaultLanguage: "zh" | "en";
   fallbackModel?: string;
+  firstTokenTimeoutSec: number;
 }
 
 export interface AppSettingsPatch {
@@ -61,6 +70,7 @@ export interface AppSettingsPatch {
   defaultTemplateId?: string;
   defaultLanguage?: "zh" | "en";
   fallbackModel?: string;
+  firstTokenTimeoutSec?: number;
 }
 
 export interface MaskedRoleConfig {
@@ -80,6 +90,7 @@ export interface MaskedAppSettings {
   defaultTemplateId: string;
   defaultLanguage: "zh" | "en";
   fallbackModel: string;
+  firstTokenTimeoutSec: number;
 }
 
 export interface GenerateRoleOptions {
@@ -95,6 +106,7 @@ export interface StreamRoleOptions extends GenerateRoleOptions {
   idleTimeoutMs?: number;
   totalTimeoutMs?: number;
   onText?: (delta: string, accumulated: string) => void;
+  onReasoning?: (delta: string) => void;
 }
 
 export interface RoleCallResult {
@@ -136,6 +148,7 @@ export function getDefaultSettings(): AppSettings {
     defaultTemplateId: "cn-guofeng",
     defaultLanguage: "zh",
     fallbackModel: FALLBACK_MODEL,
+    firstTokenTimeoutSec: FIRST_TOKEN_CAP_SEC_DEFAULT,
   };
 }
 
@@ -210,6 +223,10 @@ export function loadSettings(): AppSettings {
         typeof parsed.fallbackModel === "string" && parsed.fallbackModel.trim()
           ? parsed.fallbackModel.trim()
           : defaults.fallbackModel,
+      firstTokenTimeoutSec: normalizeFirstTokenTimeoutSec(
+        parsed.firstTokenTimeoutSec,
+        defaults.firstTokenTimeoutSec
+      ),
     };
   } catch {
     return defaults;
@@ -240,6 +257,7 @@ export function loadMaskedSettings(): MaskedAppSettings {
     defaultTemplateId: settings.defaultTemplateId,
     defaultLanguage: settings.defaultLanguage,
     fallbackModel: settings.fallbackModel || FALLBACK_MODEL,
+    firstTokenTimeoutSec: settings.firstTokenTimeoutSec,
   };
 }
 
@@ -289,6 +307,10 @@ export function saveSettings(patch: AppSettingsPatch): MaskedAppSettings {
       typeof patch.fallbackModel === "string" && patch.fallbackModel.trim()
         ? patch.fallbackModel.trim()
         : current.fallbackModel || FALLBACK_MODEL,
+    firstTokenTimeoutSec: normalizeFirstTokenTimeoutSec(
+      patch.firstTokenTimeoutSec,
+      current.firstTokenTimeoutSec
+    ),
   };
 
   fs.mkdirSync(path.dirname(SETTINGS_PATH), { recursive: true });
@@ -564,87 +586,6 @@ export async function generateWithRole(
   }
 }
 
-// 流式看门狗（统一管理首包超时、流间卡顿超时与总超时）
-function createStreamWatchdog(
-  controller: AbortController,
-  label: string,
-  firstChunkTimeoutMs: number,
-  idleTimeoutMs: number,
-  totalTimeoutMs: number
-) {
-  let abortReason = "";
-  let gotFirst = false;
-  let idleTimer: ReturnType<typeof setTimeout> | null = null;
-
-  const firstTimer = setTimeout(() => {
-    if (!gotFirst) {
-      abortReason = `${label} 首 token 响应超时（>${Math.round(firstChunkTimeoutMs / 1000)}s）`;
-      controller.abort(new Error(abortReason));
-    }
-  }, firstChunkTimeoutMs);
-
-  const totalTimer = setTimeout(() => {
-    abortReason = `${label} 总生成耗时超时（>${Math.round(totalTimeoutMs / 1000)}s）`;
-    controller.abort(new Error(abortReason));
-  }, totalTimeoutMs);
-
-  const bump = () => {
-    if (!gotFirst) {
-      gotFirst = true;
-      clearTimeout(firstTimer);
-    }
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      abortReason = `${label} 流式输出中断超时（>${Math.round(idleTimeoutMs / 1000)}s 无新内容）`;
-      controller.abort(new Error(abortReason));
-    }, idleTimeoutMs);
-  };
-
-  const cleanup = () => {
-    clearTimeout(firstTimer);
-    clearTimeout(totalTimer);
-    if (idleTimer) clearTimeout(idleTimer);
-  };
-
-  return { bump, cleanup, getAbortReason: () => abortReason };
-}
-
-// 通用 SSE 流读取器（逐行解析 data: payload）
-async function consumeSseStream(
-  res: Response,
-  extractDelta: (jsonPayload: Record<string, unknown>) => string,
-  onDelta: (delta: string) => void
-): Promise<void> {
-  if (!res.body) {
-    throw new Error("远端未返回可读的流式响应体");
-  }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder("utf-8");
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() ?? "";
-
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
-      if (!line || !line.startsWith("data:")) continue;
-      const payload = line.slice(5).trim();
-      if (!payload || payload === "[DONE]") continue;
-      try {
-        const parsed = JSON.parse(payload) as Record<string, unknown>;
-        const delta = extractDelta(parsed);
-        if (delta) onDelta(delta);
-      } catch {
-        // 忽略非 JSON 心跳或注释行
-      }
-    }
-  }
-}
-
 // 按指定角色执行流式文本生成（带首 token 超时与流卡顿保护）
 export async function streamWithRole(
   role: RoleKey,
@@ -671,6 +612,12 @@ export async function streamWithRole(
     watchdog.bump();
     accumulated += delta;
     opts?.onText?.(delta, accumulated);
+  };
+  // 推理内容（reasoning_content / thinking）证明模型已开始响应：计入首包并重置卡顿计时，但不写入信件正文。
+  const handleReasoning = (delta: string) => {
+    if (!delta) return;
+    watchdog.bump();
+    opts?.onReasoning?.(delta);
   };
 
   try {
@@ -712,19 +659,7 @@ export async function streamWithRole(
       if (!res.ok) {
         throw new Error(`Anthropic 流式调用失败：${await readHttpError(res, cfg.apiKey)}`);
       }
-      await consumeSseStream(
-        res,
-        (payload) => {
-          if (payload.type === "content_block_delta") {
-            const delta = payload.delta as { type?: string; text?: string } | undefined;
-            if (delta?.type === "text_delta" && typeof delta.text === "string") {
-              return delta.text;
-            }
-          }
-          return "";
-        },
-        handleDelta
-      );
+      await consumeSseStream(res, extractAnthropicDelta, handleDelta, handleReasoning);
     } else {
       const url = buildOpenAiChatUrl(cfg.provider, cfg.baseUrl);
       const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -750,19 +685,7 @@ export async function streamWithRole(
       if (!res.ok) {
         throw new Error(`OpenAI 兼容流式调用失败：${await readHttpError(res, cfg.apiKey)}`);
       }
-      await consumeSseStream(
-        res,
-        (payload) => {
-          const choices = payload.choices as
-            | Array<{ delta?: { content?: string }; text?: string }>
-            | undefined;
-          const first = choices?.[0];
-          if (typeof first?.delta?.content === "string") return first.delta.content;
-          if (typeof first?.text === "string") return first.text;
-          return "";
-        },
-        handleDelta
-      );
+      await consumeSseStream(res, extractOpenAiChatDelta, handleDelta, handleReasoning);
     }
 
     const abortReason = watchdog.getAbortReason();

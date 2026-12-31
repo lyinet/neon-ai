@@ -6,6 +6,7 @@ import inspect
 import io
 import json
 from pathlib import Path
+import re
 import sys
 import wave
 
@@ -24,7 +25,12 @@ def wave_bytes(prediction, rate=None):
         rate = prediction.get("sampling_rate", prediction.get("sample_rate", rate))
         prediction = prediction.get("audio", prediction.get("waveform"))
     elif isinstance(prediction, tuple):
-        prediction, rate = prediction
+        first, second = prediction[0], prediction[1] if len(prediction) > 1 else None
+        if isinstance(second, dict):
+            prediction = first
+            rate = second.get("sampling_rate", second.get("sample_rate", rate)) or rate
+        else:
+            prediction, rate = first, second
     elif hasattr(prediction, "audio"):
         rate = getattr(prediction, "sample_rate", rate)
         prediction = prediction.audio
@@ -67,14 +73,16 @@ def pokka_renderer(folder):
     params = inspect.signature(loader).parameters
     options = {k: v for k, v in (("local_files_only", True), ("trust_remote_code", False),
                                   ("device", "cpu")) if k in params}
+    if "backend" in params and "backend" not in options:
+        options["backend"] = "cpu"
     if loader is not factory or factory is getattr(module, "load_model", None):
         voice = loader(str(folder), **options)
     else:
-        key = next((k for k in ("model_dir", "model_path", "local_dir", "path") if k in params), None)
+        key = next((k for k in ("model_dir", "model_path", "local_dir", "path", "path_or_repo") if k in params), None)
         if not key:
             raise ValueError
         source = folder
-        if key == "model_path" and not (folder / "config.json").exists():
+        if key in ("model_path", "path_or_repo") and not (folder / "config.json").exists():
             weights = [p for p in folder.iterdir() if p.suffix in {".onnx", ".gguf", ".safetensors"}]
             if len(weights) == 1:
                 source = weights[0]
@@ -82,15 +90,18 @@ def pokka_renderer(folder):
     speak = next((getattr(voice, name) for name in ("synthesize", "generate", "tts")
                   if callable(getattr(voice, name, None))), voice)
     params = inspect.signature(speak).parameters
+    rate = getattr(voice, "sample_rate", getattr(voice, "sampling_rate", getattr(voice, "SAMPLE_RATE", None)))
+    # The bundled Mini runtime uses Pokka's language codes (zh covers zh-CN/zh-TW).
+    aliases = {"zh-CN": "zh", "zh-TW": "zh"}
 
     def render(text, language):
         kwargs = {}
         if "language" in params:
             kwargs["language"] = language
         elif "lang" in params:
-            kwargs["lang"] = language
+            kwargs["lang"] = aliases.get(language, language)
         result = speak(text, **kwargs)
-        return wave_bytes(result, getattr(voice, "sample_rate", getattr(voice, "sampling_rate", None)))
+        return wave_bytes(result, rate)
     return render
 
 
@@ -115,8 +126,10 @@ def renderer(folder):
     marker = folder / ".installed"
     native = marker.is_file() and json.loads(marker.read_text("utf8")).get("repo") == "bgub/pokka"
     if native:
+        # Published repositories keep Mini weights in "mini/" or "pokka-mini-q8/".
         mini = next((f for f in sorted(folder.iterdir()) if f.is_dir() and
-                     f.name.lower().replace("-", "").replace("_", "").replace(".", "") in ("mini", "pokkamini")), folder)
+                     (f.name.lower().replace("-", "").replace("_", "").replace(".", "") in ("mini", "pokkamini")
+                      or re.fullmatch(r"pokka[-_.]?mini[-_.]?(?:q8|int8|web)", f.name, re.I))), folder)
         try:
             return pokka_renderer(mini)
         except (ImportError, MissingRuntime):

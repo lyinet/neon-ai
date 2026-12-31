@@ -8,10 +8,12 @@ import { askAi } from "./ai.js";
 import {
   detectLocalClis,
   loadMaskedSettings,
+  loadSettings,
   saveSettings,
   testRoleConnection,
   type RoleKey,
 } from "./ai-providers.js";
+import { listOpenAiModels, RelayModelsError } from "./relay-models.js";
 import {
   createCapsule,
   listCapsules,
@@ -124,6 +126,12 @@ function sendJson(res: http.ServerResponse, status: number, payload: unknown) {
   res.end(JSON.stringify(payload, null, 2));
 }
 
+function requireLocalRequest(req: http.IncomingMessage, res: http.ServerResponse): boolean {
+  if (localRequest(req)) return true;
+  res.writeHead(403).end();
+  return false;
+}
+
 function readBody(req: http.IncomingMessage, maxBytes = 1_000_000): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -154,7 +162,7 @@ function readJsonFile<T>(filePath: string): T | null {
 // 安全返回 public/ 下的指定静态文件
 function servePublicFile(
   res: http.ServerResponse,
-  filename: "index.html" | "styles.css" | "app.js" | "i18n.js" | "poster.js" | "voice.js",
+  filename: "index.html" | "styles.css" | "app.js" | "i18n.js" | "poster.js" | "voice.js" | "relay-models.js",
   contentType: string
 ) {
   const fullPath = path.resolve(PUBLIC_DIR, filename);
@@ -163,7 +171,7 @@ function servePublicFile(
     res.end(`找不到静态资源 public/${filename}`);
     return;
   }
-  res.writeHead(200, { "Content-Type": contentType });
+  res.writeHead(200, { "Content-Type": contentType, "Cache-Control": "no-store" });
   res.end(fs.readFileSync(fullPath, "utf-8"));
 }
 
@@ -265,10 +273,15 @@ const server = http.createServer(async (req, res) => {
     servePublicFile(res, "poster.js", "application/javascript; charset=utf-8");
     return;
   }
+  if (req.method === "GET" && pathname === "/relay-models.js") {
+    servePublicFile(res, "relay-models.js", "application/javascript; charset=utf-8");
+    return;
+  }
 
   // 安全返回本地生成的插图文件 reports/images/<filename>
   const imgMatch = pathname.match(/^\/reports\/images\/([a-zA-Z0-9._-]+)$/);
   if (req.method === "GET" && imgMatch) {
+    if (!requireLocalRequest(req, res)) return;
     const filename = imgMatch[1];
     if (!/\.(png|jpe?g|webp)$/i.test(filename) || filename.includes("..")) {
       sendJson(res, 400, { error: "非法图片文件名" });
@@ -342,6 +355,7 @@ const server = http.createServer(async (req, res) => {
 
   // 2. 独立信纸 HTML（支持 ?lang=en|zh 与 ?template=<id> 实时重渲染）与 Markdown 下载
   if (req.method === "GET" && pathname === "/reports/letter-2026.html") {
+    if (!requireLocalRequest(req, res)) return;
     const requestedTpl = url.searchParams.get("template")?.trim() || "";
     const langParam = url.searchParams.get("lang")?.trim().toLowerCase();
     const requestedLang: "zh" | "en" | null =
@@ -397,6 +411,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET" && pathname === "/reports/letter-2026.md") {
+    if (!requireLocalRequest(req, res)) return;
     const langParam = url.searchParams.get("lang")?.trim().toLowerCase();
     const requestedLang: "zh" | "en" | null =
       langParam === "en" ? "en" : langParam === "zh" ? "zh" : null;
@@ -624,6 +639,35 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, result.ok ? 200 : 502, result);
     } catch (err) {
       sendJson(res, 500, { ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+    return;
+  }
+
+  // 写作 AI 中转站连通性测试：按 OpenAI 兼容协议 GET {中转站地址}/v1/models 并返回模型 ID 列表
+  if (req.method === "POST" && pathname === "/api/settings/models") {
+    try {
+      const raw = await readBody(req);
+      const body = raw ? JSON.parse(raw) : {};
+      const role = VALID_ROLES.has(body.role as RoleKey) ? (body.role as RoleKey) : "writer";
+      const saved = loadSettings()[role];
+      const baseUrl =
+        typeof body.baseUrl === "string" && body.baseUrl.trim() ? body.baseUrl.trim() : saved.baseUrl;
+      if (!baseUrl) {
+        sendJson(res, 400, { ok: false, error: "请填写中转站地址（Base URL）" });
+        return;
+      }
+      let apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+      const norm = (u?: string) => (u || "").trim().replace(/\/+$/, "");
+      if ((!apiKey || apiKey.includes("****")) && saved.apiKey && norm(saved.baseUrl) === norm(baseUrl)) {
+        apiKey = saved.apiKey;
+      }
+      const result = await listOpenAiModels(baseUrl, apiKey);
+      sendJson(res, 200, { ok: true, models: result.models, endpoint: result.endpoint });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const code = err instanceof RelayModelsError ? err.code : "unknown";
+      const status = code === "missing_url" || code === "invalid_url" ? 400 : code === "timeout" ? 504 : 502;
+      sendJson(res, status, { ok: false, code, error: message });
     }
     return;
   }

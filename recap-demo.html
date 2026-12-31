@@ -124,6 +124,11 @@ header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-
 #narration { position: absolute; top: 609px; height: 82px; left: 84px; right: 27px; display: flex; align-items: center; }
 #subtitle { font-size: 17px; color: #f0f8fa; line-height: 1.39; text-wrap: pretty; }
 #subtitle:lang(zh) { letter-spacing: .025em; line-height: 1.5; }
+#narration.reading { top: 590px; height: 96px; left: 25px; right: 25px; }
+#narration.reading #subtitle { width: 100%; display: flex; flex-direction: column; justify-content: center; gap: 3px; line-height: 1.38; }
+#narration.reading .cue { display: block; opacity: .62; color: #d3e5ec; transition: opacity .7s, color .7s; }
+#narration.reading .cue.current { opacity: 1; color: #fff; }
+#music[aria-pressed="false"] { color: #6f8894; }
 #progress { position: absolute; left: 26px; right: 26px; top: 689px; display: flex; height: 39px; }
 .step { flex: 1; position: relative; }
 .step::before, .step i { content: ""; position: absolute; top: 18px; height: 3px; border-radius: 4px; left: 2px; right: 2px; background: #c2f7ff33; }
@@ -140,7 +145,11 @@ header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-
 #outro button { margin: 0; min-width: 0; height: 50px; font-size: 16px; padding: 0 20px; gap: 8px; }
 #again { background: #baf0ff0c; border: 1px solid #baf0ff47; color: white; box-shadow: none; }
 #notice { position: absolute; top: 75px; left: 35px; width: 380px; padding: 13px 18px; background: #102532; border-radius: 12px; text-align: center; font-size: 15px; pointer-events: none; }
-#menu { position: absolute; inset: 0; background: #040e17f7; padding: 30px; }
+#menu { position: absolute; inset: 0; background: #040e17f7; padding: 30px; display: flex; flex-direction: column; }
+#choices { flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-color: #356276 transparent; }
+#musicPanel { display: flex; align-items: center; gap: 12px; margin: 2px 0 10px; font-size: 14px; color: var(--mist); }
+#musicPanel input[type="range"] { flex: 1; accent-color: var(--cyan); height: 28px; }
+#musicValue { font: 13px var(--mono); width: 42px; text-align: right; color: #d6e9ef; }
 #menu h2 { font-size: 26px; font-weight: 500; height: 52px; }
 #close { position: absolute; right: 23px; top: 23px; }
 .choice { width: 100%; height: 57px; border-top: 1px solid #bcefff1e; display: flex; align-items: center; font-size: 18px; text-align: left; gap: 21px; }
@@ -167,6 +176,7 @@ header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-
         </div>
         <div class="tools">
           <button class="round" id="privacy" hidden></button>
+          <button class="round" id="music"></button>
           <button class="round" id="sound"></button>
           <label class="locale">
             <span id="language"></span>
@@ -221,6 +231,11 @@ header { position: absolute; inset: 20px 24px auto 30px; justify-content: space-
     <div id="menu" role="dialog" aria-modal="true" aria-labelledby="indexTitle" hidden>
       <h2 id="indexTitle"></h2>
       <button id="close" class="round"></button>
+      <div id="musicPanel">
+        <span id="musicLabel"></span>
+        <input id="musicVolume" type="range" min="0" max="100" step="5" value="60" />
+        <span id="musicValue"></span>
+      </div>
       <div id="choices"></div>
     </div>
     <div id="notice" role="status" hidden></div>
@@ -250,8 +265,8 @@ const charactersPerBook = 80000;
 const example = {
   year: 2026, name: 'Mira', characters: 960000,
   clients: [
-    { name: 'Claude Code', count: 5616 }, { name: 'Codex', count: 3120 },
-    { name: 'Gemini CLI', count: 2496 }, { name: 'Cursor', count: 1248 }
+    { name: 'Claude Code', count: 5616, toolActions: 9820 }, { name: 'Codex', count: 3120, toolActions: 5140 },
+    { name: 'Gemini CLI', count: 2496, toolActions: 2310 }, { name: 'Cursor', count: 1248, toolActions: 1150 }
   ],
   monthly: [612, 693, 824, 902, 831, 994, 1260, 969, 1193, 1980, 1330, 892],
   hourly: [980, 645, 307, 126, 74, 52, 90, 120, 201, 316, 499, 573,
@@ -289,7 +304,107 @@ function analyze(input) {
   };
 }
 const demoStats = analyze(example);
-let report = null, stats = demoStats, source = 'loading', approved = false;
+// Fictional ledger, project and portrait data for the offline demo only.
+const demoTokenMonthly = [52,62,70,76,82,90,104,98,100,112,126,312].map((millions, i) => {
+  const total = millions * 1000000;
+  const cacheRead = Math.round(total * .74), cacheWrite = Math.round(total * .06);
+  const fresh = total - cacheRead - cacheWrite, input = Math.round(fresh * .8);
+  return { month: i + 1, total, cacheRead, cacheWrite, fresh, input, output: fresh - input, requests: 200 + i * 35 };
+});
+const demoTokenTotals = demoTokenMonthly.reduce((t, m) => ({
+  total: t.total + m.total, cacheRead: t.cacheRead + m.cacheRead, cacheWrite: t.cacheWrite + m.cacheWrite,
+  fresh: t.fresh + m.fresh, input: t.input + m.input, output: t.output + m.output, requests: t.requests + m.requests
+}), { total: 0, cacheRead: 0, cacheWrite: 0, fresh: 0, input: 0, output: 0, requests: 0 });
+Object.assign(demoStats, {
+  assistantMessages: 12840, toolActions: 18420, sessions: 312,
+  backgroundSessions: 2, subagentSessions: 4,
+  monthlyToolActions: [820,940,1010,1180,1320,1410,1560,1490,1620,1780,1860,3430],
+  projects: [
+    { name: 'Wayfinder', turns: 420, assistantMessages: 560, toolActions: 980, sessions: 64 },
+    { name: 'Lantern Maps', turns: 260, assistantMessages: 310, toolActions: 640, sessions: 38 },
+    { name: 'Sound Compass', turns: 145, assistantMessages: 188, toolActions: 301, sessions: 22 }
+  ],
+  tokenUsage: {
+    source: 'magpie', available: true,
+    total: demoTokenTotals.total, input: demoTokenTotals.input, output: demoTokenTotals.output,
+    cacheRead: demoTokenTotals.cacheRead, cacheWrite: demoTokenTotals.cacheWrite, reasoning: 0,
+    fresh: demoTokenTotals.fresh, requests: demoTokenTotals.requests,
+    hitRate: demoTokenTotals.cacheRead / (demoTokenTotals.input + demoTokenTotals.cacheRead + demoTokenTotals.cacheWrite),
+    monthly: demoTokenMonthly,
+    byClient: [
+      { label: 'Claude Code', tokens: Math.round(demoTokenTotals.total * .5), requests: 5200 },
+      { label: 'Codex', tokens: Math.round(demoTokenTotals.total * .33), requests: 3100 },
+      { label: 'Gemini CLI', tokens: Math.round(demoTokenTotals.total * .17), requests: 900 }
+    ],
+    byModelFamily: [
+      { label: 'deepseek-v4.1-flash', tokens: Math.round(demoTokenTotals.total * .48), requests: 4800 },
+      { label: 'claude-opus-5.5', tokens: Math.round(demoTokenTotals.total * .32), requests: 2300 },
+      { label: 'gemini-4-neon', tokens: Math.round(demoTokenTotals.total * .2), requests: 2100 }
+    ]
+  },
+  dossier: {
+    totalProjects: 3,
+    projectCards: [
+      { project: 'Wayfinder', dateRange: '2026-01 – 2026-06',
+        whatBuilt: 'A spoken map that names every turn out loud.',
+        hardProblems: 'Keeping directions clear when streets overlap.',
+        evolution: 'From a silent map to a route you can hear.',
+        personalityAndObsession: 'You notice who a design leaves out.',
+        notableMoments: ['The first street name read aloud.'],
+        activity: { turns: 420, assistantMessages: 560, toolActions: 980, sessions: 64 } },
+      { project: 'Lantern Maps', dateRange: '2026-04 – 2026-09',
+        whatBuilt: 'A tactile atlas for readers who navigate by touch.',
+        hardProblems: 'Making every ridge legible without sight.',
+        evolution: 'A layout experiment became a travel companion.',
+        personalityAndObsession: 'You sweat the spacing between two dots.',
+        notableMoments: ['A route drawn by sound alone.'],
+        activity: { turns: 260, assistantMessages: 310, toolActions: 640, sessions: 38 } },
+      { project: 'Sound Compass', dateRange: '2026-10 – 2026-12',
+        whatBuilt: 'A small engine that turns headings into chimes.',
+        hardProblems: 'Keeping the compass calm at a busy crossing.',
+        evolution: 'A weekend sketch grew into a daily tool.',
+        personalityAndObsession: 'You test every edge case by walking it.',
+        notableMoments: ['The first chime at a blind corner.'],
+        activity: { turns: 145, assistantMessages: 188, toolActions: 301, sessions: 22 } }
+    ],
+    monthCards: [
+      { month: '2026-04', itemCount: 32, focusThemes: ['Access', 'Sound'],
+        narrativeSummary: 'That was the month you tested spoken directions at every turn.',
+        workLifeShift: 'Design reviews moved from sketches to listening walks.',
+        moodAndRhythm: 'Slow mornings, long evening experiments.',
+        blindSpotsOrTensions: 'You kept postponing rest.',
+        activity: { turns: 420, assistantMessages: 560, toolActions: 980, sessions: 64 } },
+      { month: '2026-10', itemCount: 48, focusThemes: ['Maps', 'Testing'],
+        narrativeSummary: 'You shipped the first version and asked people to break it.',
+        workLifeShift: 'Testing became part of your daily walk.',
+        moodAndRhythm: 'Steady, busy, quietly proud.',
+        blindSpotsOrTensions: 'Feedback arrived faster than you could sort it.',
+        activity: { turns: 520, assistantMessages: 640, toolActions: 1120, sessions: 72 } },
+      { month: '2026-12', itemCount: 54, focusThemes: ['Routes', 'Sound'],
+        narrativeSummary: 'You closed the year making the river sound different from the road.',
+        workLifeShift: 'You slowed down to finish what mattered.',
+        moodAndRhythm: 'Late nights, softer deadlines.',
+        blindSpotsOrTensions: 'The next idea kept interrupting the last polish.',
+        activity: { turns: 600, assistantMessages: 730, toolActions: 1340, sessions: 80 } }
+    ]
+  },
+  portrait: {
+    archetypes: [{
+      id: 'story-sound-poet', titleEn: 'The Story & Sound Collector', titleZh: '声影采集者',
+      taglineEn: 'Between engineering sprints, you always keep a lamp lit for sound, cinema, and memory.',
+      taglineZh: '在代码与工程的间隙，始终替情绪、音乐与故事留着一盏灯。',
+      evidenceEn: 'Across Wayfinder, Lantern Maps, Sound Compass, you kept returning to the same threads.',
+      evidenceZh: '围绕 Wayfinder、Lantern Maps、Sound Compass，留下了持续投入的痕迹。'
+    }],
+    keywords: [
+      { label: 'Wayfinder', kind: 'project', count: 42, weight: 5 },
+      { label: 'Sound', kind: 'theme', count: 18, weight: 4 }
+    ],
+    rhythmTimeline: []
+  }
+});
+const demoArchetype = demoStats.portrait.archetypes[0];
+let report = null, stats = demoStats, source = 'loading', approved = false, loadingSeconds = 0;
 const hiddenItems = new Set();
 const languages = ['en', 'zh-CN', 'zh-TW'];
 const preference = 'neon.recap-demo.language';
@@ -360,6 +475,7 @@ const copy = {
   duration: ['{count} chapters   ·   {time}', '{count} 幕  ·  {time}', '{count} 幕  ·  {time}'],
   local: ['LOCAL', '本地', '本機'],
   loading: ['Looking for stats.json…', '正在查找 stats.json…', '正在尋找 stats.json…'],
+  rebuilding: ['Rebuilding local stats… {seconds}s', '正在重建本地统计… {seconds}s', '正在重建本機統計… {seconds}s'],
   missing: ['No stats.json found. Showing fictional data.', '未找到 stats.json，当前为虚拟演示。', '找不到 stats.json，目前為虛構示範。'],
   offline: ['Fictional data. Choose stats.json to see your year.', '当前为虚拟演示。选择 stats.json 查看你的回顾。', '目前為虛構示範。選取 stats.json 查看你的回顧。'],
   invalid: ['Could not read stats.json. Showing fictional data.', '无法读取 stats.json，当前为虚拟演示。', '無法讀取 stats.json，目前為虛構示範。'],
@@ -417,6 +533,10 @@ const copy = {
   end: ['A look ahead', '展望明年', '展望明年'],
   mute: ['Mute narration','关闭旁白','關閉旁白'],
   speak: ['Enable narration','开启旁白','開啟旁白'],
+  bgm: ['Background music','背景音乐','背景音樂'],
+  bgmOn: ['Background music on. Click to turn off.','背景音乐已开启，点击关闭。','背景音樂已開啟，點擊關閉。'],
+  bgmOff: ['Background music off. Click to turn on.','背景音乐已关闭，点击开启。','背景音樂已關閉，點擊開啟。'],
+  bgmVolume: ['Background music volume','背景音乐音量','背景音樂音量'],
   consent: ['Send narration text to {host} for this playback. Leave unchecked for local browser speech.', '本次允许向 {host} 发送旁白文本。不勾选则使用浏览器本地语音。', '本次允許向 {host} 傳送旁白文字。未勾選則使用瀏覽器本機語音。'],
   fallback: ['Voice unavailable. Using local browser speech.', '所选音源不可用，已切换到浏览器本地语音。', '所選音源無法使用，已切換至瀏覽器本機語音。'],
   unavailable: ['No local voice for this language. Captions are on.', '未找到该语言的本地语音，已保留字幕。','找不到此語言的本機語音，已保留字幕。'],
@@ -488,7 +608,48 @@ const copy = {
   award: ['Your title','年度称号','年度稱號'],
   dedication: ['For {name}   /   {year}','写给 {name}   /   {year}','寫給 {name}   /   {year}'],
   wish: ['For {year}','致 {year} 年','致 {year} 年'],
-  awardA: ['{name}, you earned the title “{title}”.','{name}，你今年的称号是「{title}」。','{name}，你今年的稱號是「{title}」。']
+  awardA: ['{name}, you earned the title “{title}”.','{name}，你今年的称号是「{title}」。','{name}，你今年的稱號是「{title}」。'],
+  ledger: ['The token ledger','年度总账','年度總帳'],
+  ledgerTotal: ['countable tokens this year','全年可统计 token','全年可統計 token'],
+  cacheRead: ['cache reads','缓存读取','快取讀取'],
+  freshTokens: ['new input + output','新输入 + 输出','新輸入 + 輸出'],
+  tokenSourceMagpie: ['Magpie ledger · countable, cache included','Magpie 账本 · 可统计，含缓存读取','Magpie 帳本 · 可統計，含快取讀取'],
+  tokenSourceLocal: ['Local session records · partial coverage','本地会话记录 · 覆盖不全','本機工作階段紀錄 · 覆蓋不全'],
+  noTokens: ['No token usage available','暂无可统计的 token 用量','暫無可統計的 token 用量'],
+  ledgerA: ['About {total} tokens are countable this year.','这一年可统计的 token 约 {total}。','這一年可統計的 token 約 {total}。'],
+  ledgerB: ['{cache} were cache reads; new input and output came to {fresh}.','其中缓存读取约 {cache}，新输入与输出约 {fresh}。','其中快取讀取約 {cache}，新輸入與輸出約 {fresh}。'],
+  ledgerC: ['{month} led the year with {value} tokens.','{month} 用量最高，约 {value} token。','{month} 用量最高，約 {value} token。'],
+  ledgerD: ['{client} used the most tokens; {model} was your main model family.','按 token 计，{client} 用得最多；主力模型族是 {model}。','按 token 計，{client} 用得最多；主力模型族是 {model}。'],
+  ledgerDClient: ['{client} used the most tokens in this ledger.','按 token 计，{client} 用量最高。','按 token 計，{client} 用量最高。'],
+  topClients: ['Top client','主要客户端','主要用戶端'],
+  topModels: ['Main model family','主力模型族','主力模型族'],
+  rhythm: ['Rhythm and mainstays','节奏与主力','節奏與主力'],
+  assistantReplies: ['assistant replies','助手回复','助手回覆'],
+  toolActions: ['tool actions','工具动作','工具動作'],
+  sessions: ['sessions','个会话','個工作階段'],
+  backgroundSessions: ['background sessions','个后台会话','個背景工作階段'],
+  subagentSessions: ['sub-sessions','个子会话','個子工作階段'],
+  rhythmA: ['You worked across {sessions} sessions; assistants replied {assistant} times and tools ran {tools} actions.','你在 {sessions} 个会话里，收到了 {assistant} 条助手回复，工具执行了 {tools} 次动作。','你在 {sessions} 個工作階段裡，收到 {assistant} 則助手回覆，工具執行了 {tools} 次動作。'],
+  rhythmB: ['Your busiest tool was {client}, with {actions} actions.','工具动作最多的是 {client}，共 {actions} 次。','工具動作最多的是 {client}，共 {actions} 次。'],
+  rhythmC: ['Background and sub-sessions stayed out of the count: {background} background, {subagent} sub-sessions.','后台与子会话另行排除：后台 {background} 个、子会话 {subagent} 个。','背景與子工作階段另行排除：背景 {background} 個、子工作階段 {subagent} 個。'],
+  topTool: ['Busiest tool: {client} · {actions} actions','工具动作最多：{client} · {actions} 次','工具動作最多：{client} · {actions} 次'],
+  projectsLabel: ['Top projects','活跃项目','活躍專案'],
+  turnsShort: ['turns','轮','輪'],
+  actionsShort: ['actions','动作','動作'],
+  archetype: ['Your AI archetype','你的 AI 画像','你的 AI 畫像'],
+  archetypeA: ['Your AI archetype this year: {title}. {tagline}','你今年的 AI 画像是「{title}」。{tagline}','你今年的 AI 畫像是「{title}」。{tagline}'],
+  work: ['What you built with AI','用 AI 做了什么','用 AI 做了什麼'],
+  projectCards: ['{n} project cards','{n} 张项目卡','{n} 張專案卡'],
+  workA: ['{n} project cards trace what you built this year.','{n} 张项目卡，记录了这一年你用 AI 做出来的东西。','{n} 張專案卡，記錄了這一年你用 AI 做出來的東西。'],
+  workCard: ['{project}: {summary}','{project}：{summary}','{project}：{summary}'],
+  workMeta: ['{turns} turns · {actions} actions · {sessions} sessions','{turns} 轮 · {actions} 次动作 · {sessions} 个会话','{turns} 輪 · {actions} 次動作 · {sessions} 個工作階段'],
+  months: ['Month by month','月度记忆','月度記憶'],
+  monthCards: ['{n} month cards','{n} 张月度卡','{n} 張月度卡'],
+  monthsA: ['{n} month cards kept the themes you returned to.','{n} 张月度卡，留下你反复回到的主题。','{n} 張月度卡，留下你反覆回到的主題。'],
+  monthLead: ['{month}: {summary}','{month}：{summary}','{month}：{summary}'],
+  projectCardN: ['Project card {n}','项目卡 {n}','專案卡 {n}'],
+  monthCardN: ['Month card {n}','月度卡 {n}','月度卡 {n}'],
+  uncategorized: ['Uncategorized','未归类','未分類']
 };
 // Mirror S1's closed vocabularies so offline files can be relabelled
 // without displaying free-form client or keyword strings from JSON.
@@ -521,6 +682,7 @@ const knownClients = new Set([
   "Antigravity", "Trae CN", "Qoder", "Qoder CN", "Codex", "Phanthy Code",
   "CodeArts", "Pi", "ZCode", "Kiro", "Qwen Code", "Official Imports", "ChatGPT",
   "Claude", "Gemini", "Kimi", "Hark", "Doubao", "DoubaoWork", "Grok", "DeepSeek",
+  "MiniMax Code", "Mirasim", "Claude Desktop", "Antigravity CLI"
 ]);
 const choose = variants => variants[languages.indexOf(lang)];
 function t(key, values = {}) {
@@ -531,13 +693,33 @@ const percent = n => Math.round(n * 100) + '%';
 const dateText = day => new Date(Date.UTC(example.year, 0, day + 1))
   .toLocaleDateString(lang, { timeZone: 'UTC', month: 'short', day: 'numeric' });
 const timestamp = seconds => pad(Math.floor(seconds / 60)) + ':' + pad(Math.floor(seconds % 60));
-const chapters = ['app','total','tools','peak','calendar','clock','books','topics','pair','theme','lines','award'];
+const nonNeg = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+// Compact token counts for display; captions always accompany them with "about".
+function tokenText(value) {
+  if (!Number.isFinite(value) || value <= 0) return number(0);
+  if (lang === 'en') {
+    if (value >= 1e9) return (value / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+    if (value >= 1e6) return (value / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (value >= 1e3) return (value / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+    return number(value);
+  }
+  if (value >= 1e8) return (value / 1e8).toFixed(1).replace(/\.0$/, '') + ' 亿';
+  if (value >= 1e4) return (value / 1e4).toFixed(1).replace(/\.0$/, '') + ' 万';
+  return number(value);
+}
+const monthLabel = ym => {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(ym));
+  if (!match) return String(ym);
+  return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1))
+    .toLocaleDateString(lang, { year: 'numeric', month: 'long', timeZone: 'UTC' });
+};
+const chapters = ['app','total','tools','peak','calendar','clock','ledger','rhythm','work','months','books','topics','pair','theme','lines','award'];
 function chapterName(i) {
   if (report && i===2) return t('byClient');
-  if (report && i===11 && !data?.title) return t('end');
+  if (report && i===15 && !data?.title) return t('end');
   return t(chapters[i]);
 }
-const seconds = [7, 9, 11, 11, 11, 12, 10, 12, 11, 11, 13, 15];
+const seconds = [12, 14, 16, 15, 16, 16, 18, 18, 18, 18, 15, 16, 16, 16, 17, 20];
 const last = chapters.length - 1;
 
 const yearOfRecap = () => report?.year ?? example.year;
@@ -576,7 +758,9 @@ function readStats(s) {
     return {timestamp:Date.parse(q.timestamp), text:snippet(q.text, 72)};
   };
   const clients = s.clients.map((c,i) => ({
-    name:knownClients.has(c.client) ? c.client : '', n:i+1, share:c.messages/messages
+    name:knownClients.has(c.client) ? c.client : '', n:i+1, share:c.messages/messages,
+    turns:nonNeg(c.turns), assistantMessages:nonNeg(c.assistantMessages),
+    toolActions:nonNeg(c.toolActions), sessions:nonNeg(c.sessions)
   })).sort((a,b) => b.share-a.share);
   const topics = s.keywords.filter(k => k && Object.hasOwn(topicNames,k.key) &&
       count(k.count) && k.count > 0 && k.count <= total)
@@ -590,9 +774,134 @@ function readStats(s) {
     portrait:snippet(l.portrait, 56), award:snippet(l.title, 24),
     comment:snippet(l.comment, 54), nextWish:snippet(l.wish ?? l.nextYearWish, 54)
   };
+  const projects = Array.isArray(s.projects) ? s.projects.slice(0, 8).map(p => {
+    if (!p || typeof p !== 'object') return null;
+    const turns = nonNeg(p.turns), assistant = nonNeg(p.assistantMessages);
+    const tools = nonNeg(p.toolActions), sessions = nonNeg(p.sessions);
+    if (turns === null || assistant === null || tools === null || sessions === null) return null;
+    return {name:typeof p.project === 'string' ? snippet(p.project, 40) : '',
+      turns, assistantMessages:assistant, toolActions:tools, sessions};
+  }).filter(Boolean) : [];
+  const titles = Array.isArray(s.titles) ? s.titles.slice(0, 8).map(item => {
+    if (!item || typeof item !== 'object') return null;
+    const title = typeof item.title === 'string' ? snippet(item.title, 80) : '';
+    if (!title) return null;
+    return {source:knownClients.has(item.source) ? item.source : '', title};
+  }).filter(Boolean) : [];
+
+  let tokenUsage = null;
+  if (s.tokenUsage && typeof s.tokenUsage === 'object') {
+    const u = s.tokenUsage;
+    const fields = ['total','input','output','cacheRead','cacheWrite','fresh','requests'];
+    if (fields.every(key => nonNeg(u[key]) !== null) && Array.isArray(u.monthly) && u.monthly.length === 12) {
+      const parsed = [];
+      let valid = true;
+      for (let i=0;i<12;i++) {
+        const m = u.monthly[i];
+        const totalM = nonNeg(m?.total), inputM = nonNeg(m?.input), outputM = nonNeg(m?.output);
+        const cacheReadM = nonNeg(m?.cacheRead), cacheWriteM = nonNeg(m?.cacheWrite);
+        const freshM = nonNeg(m?.fresh), requestsM = nonNeg(m?.requests);
+        if ([totalM,inputM,outputM,cacheReadM,cacheWriteM,freshM,requestsM].some(v => v === null)) { valid = false; break; }
+        parsed.push({month:i+1,total:totalM,input:inputM,output:outputM,cacheRead:cacheReadM,cacheWrite:cacheWriteM,fresh:freshM,requests:requestsM});
+      }
+      const rows = (list, max) => {
+        const parsedRows = Array.isArray(list) ? list.map(item => {
+          if (!item || typeof item !== 'object' || typeof item.label !== 'string' || !item.label.trim()) return null;
+          const tokens = nonNeg(item.tokens), requests = nonNeg(item.requests);
+          if (tokens === null || requests === null || tokens <= 0) return null;
+          return {label:snippet(item.label, 32), tokens, requests};
+        }).filter(Boolean) : [];
+        if (parsedRows.length <= max) return parsedRows;
+        const named = parsedRows.filter(row=>row.label !== 'Other');
+        const folded = parsedRows.filter(row=>row.label === 'Other');
+        const sorted = named.slice().sort((a,b)=>b.tokens-a.tokens || a.label.localeCompare(b.label));
+        const top = sorted.slice(0, max - 1), rest = sorted.slice(max - 1);
+        const tokens = rest.reduce((n,row)=>n+row.tokens,0) + folded.reduce((n,row)=>n+row.tokens,0);
+        const requests = rest.reduce((n,row)=>n+row.requests,0) + folded.reduce((n,row)=>n+row.requests,0);
+        top.push({label:'Other', tokens, requests});
+        return top;
+      };
+      const totalTokens = nonNeg(u.total);
+      if (valid && sum(parsed.map(m => m.total)) === totalTokens) {
+        const byClient = rows(u.byClient, 5).map(row => ({...row, share:row.tokens/totalTokens}));
+        const byModelFamily = rows(u.byModelFamily, 5).map(row => ({...row, share:row.tokens/totalTokens}));
+        tokenUsage = {
+          source:u.source === 'local' ? 'local' : 'magpie',
+          available:u.available === true && totalTokens > 0,
+          total:totalTokens, input:nonNeg(u.input), output:nonNeg(u.output),
+          cacheRead:nonNeg(u.cacheRead), cacheWrite:nonNeg(u.cacheWrite),
+          reasoning:nonNeg(u.reasoning) ?? 0, fresh:nonNeg(u.fresh), requests:nonNeg(u.requests),
+          hitRate:typeof u.hitRate === 'number' && Number.isFinite(u.hitRate) && u.hitRate >= 0 && u.hitRate <= 1 ? u.hitRate : 0,
+          monthly:parsed, byClient, byModelFamily
+        };
+        if (!tokenUsage.available) tokenUsage = null;
+      }
+    }
+  }
+
+  let dossier = null;
+  if (s.dossier && typeof s.dossier === 'object') {
+    const d = s.dossier;
+    const projectCards = Array.isArray(d.projectCards) ? d.projectCards.slice(0, 4).map(card => {
+      if (!card || typeof card !== 'object') return null;
+      const project = typeof card.project === 'string' ? snippet(card.project, 40) : '';
+      const whatBuilt = typeof card.whatBuilt === 'string' ? snippet(card.whatBuilt, 220) : '';
+      if (!project || !whatBuilt) return null;
+      const act = card.activity && typeof card.activity === 'object' ? card.activity : null;
+      return { project, whatBuilt,
+        dateRange:typeof card.dateRange === 'string' ? snippet(card.dateRange, 32) : '',
+        hardProblems:typeof card.hardProblems === 'string' ? snippet(card.hardProblems, 160) : '',
+        evolution:typeof card.evolution === 'string' ? snippet(card.evolution, 180) : '',
+        personalityAndObsession:typeof card.personalityAndObsession === 'string' ? snippet(card.personalityAndObsession, 180) : '',
+        notableMoments:Array.isArray(card.notableMoments) ? card.notableMoments.slice(0,2).map(item => snippet(item, 120)).filter(Boolean) : [],
+        activity:act ? {turns:nonNeg(act.turns), assistantMessages:nonNeg(act.assistantMessages),
+          toolActions:nonNeg(act.toolActions), sessions:nonNeg(act.sessions)} : null };
+    }).filter(Boolean) : [];
+    const monthCards = Array.isArray(d.monthCards) ? d.monthCards.slice(0, 12).map(card => {
+      if (!card || typeof card !== 'object') return null;
+      const key = typeof card.month === 'string' ? card.month.trim() : '';
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(key)) return null;
+      const act = card.activity && typeof card.activity === 'object' ? card.activity : null;
+      return { month:key, itemCount:nonNeg(card.itemCount) ?? 0,
+        focusThemes:Array.isArray(card.focusThemes) ? card.focusThemes.slice(0,4).map(item => snippet(item, 40)).filter(Boolean) : [],
+        workLifeShift:typeof card.workLifeShift === 'string' ? snippet(card.workLifeShift, 140) : '',
+        moodAndRhythm:typeof card.moodAndRhythm === 'string' ? snippet(card.moodAndRhythm, 140) : '',
+        blindSpotsOrTensions:typeof card.blindSpotsOrTensions === 'string' ? snippet(card.blindSpotsOrTensions, 140) : '',
+        narrativeSummary:typeof card.narrativeSummary === 'string' ? snippet(card.narrativeSummary, 220) : '',
+        activity:act ? {turns:nonNeg(act.turns), assistantMessages:nonNeg(act.assistantMessages),
+          toolActions:nonNeg(act.toolActions), sessions:nonNeg(act.sessions)} : null };
+    }).filter(Boolean) : [];
+    if (projectCards.length || monthCards.length) {
+      dossier = {totalProjects:nonNeg(d.totalProjects) ?? projectCards.length, projectCards, monthCards};
+    }
+  }
+
+  let portrait = null;
+  if (s.portrait && typeof s.portrait === 'object') {
+    const p = s.portrait;
+    const archetypes = Array.isArray(p.archetypes) ? p.archetypes.slice(0, 2).map(item => {
+      if (!item || typeof item !== 'object') return null;
+      const titleEn = typeof item.titleEn === 'string' ? snippet(item.titleEn, 60) : '';
+      const titleZh = typeof item.titleZh === 'string' ? snippet(item.titleZh, 40) : '';
+      if (!titleEn && !titleZh) return null;
+      return { titleEn, titleZh,
+        taglineEn:typeof item.taglineEn === 'string' ? snippet(item.taglineEn, 160) : '',
+        taglineZh:typeof item.taglineZh === 'string' ? snippet(item.taglineZh, 140) : '',
+        evidenceEn:typeof item.evidenceEn === 'string' ? snippet(item.evidenceEn, 160) : '',
+        evidenceZh:typeof item.evidenceZh === 'string' ? snippet(item.evidenceZh, 140) : '' };
+    }).filter(Boolean) : [];
+    const keywords = Array.isArray(p.keywords) ? p.keywords.slice(0, 12).map(item => {
+      if (!item || typeof item !== 'object' || typeof item.label !== 'string') return null;
+      const label = snippet(item.label, 32), weight = nonNeg(item.weight);
+      if (!label || weight === null) return null;
+      return {label, kind:item.kind === 'project' ? 'project' : 'theme', count:nonNeg(item.count) ?? 0, weight:Math.max(1,Math.min(5,weight))};
+    }).filter(Boolean) : [];
+    if (archetypes.length || keywords.length) portrait = {archetypes, keywords};
+  }
+
   return {
     sampled:s.sampled===true, year, timeZone:date.resolvedOptions().timeZone, first:question(s.firstQuestion),
-    last:question(s.lastQuestion), letter, clients, topics,
+    last:question(s.lastQuestion), letter, clients, topics, projects, titles,
     metrics:{total, messages, conversations, hoursUnavailable:s.hoursUnavailable===true,
       clientsUnavailable:s.clientsUnavailable===true, conversationsUnavailable:s.conversationsUnavailable===true,
       estimated:s.estimatedConversations === true,
@@ -601,6 +910,11 @@ function readStats(s) {
       monthly, monthlyTurns, month, high:monthly[month],
       lift:messages ? Math.round((monthly[month]*12/messages-1)*100) : 0,
       hourly, hour:peak(hourly), night, nightStart:12,
+      assistantMessages:nonNeg(s.assistantMessages), toolActions:nonNeg(s.toolActions),
+      sessions:nonNeg(s.sessions), backgroundSessions:nonNeg(s.backgroundSessions),
+      subagentSessions:nonNeg(s.subagentSessions),
+      monthlyToolActions:s.monthly.map(m => nonNeg(m.toolActions) ?? 0),
+      projects, titles, tokenUsage, dossier, portrait,
       nightShare:Math.round(Number.isFinite(s.nightOwlIndex) && s.nightOwlIndex>=0 && s.nightOwlIndex<=100
         ? s.nightOwlIndex : total ? 100*sum(hourly.slice(0,6))/total : 0)}
   };
@@ -612,26 +926,59 @@ function visibleStats() {
   const clients = report ? report.clients.map(c => ({...c,name:c.name || t('alias',c)})) : demoStats.clients;
   const topics = (report || demoStats).topics.map(k =>
     ({...k, label: report ? choose(topicNames[k.key]) : t('topic'+k.id)}));
+  const toolLead = clients.filter(c => Number.isSafeInteger(c.toolActions))
+    .sort((a,b) => b.toolActions-a.toolActions)[0] || null;
   const rows = clients.slice(0,4);
   if (clients.length > 4) rows[3] = {name:t('others'),share:sum(clients.slice(3).map(c=>c.share))};
   const base = report ? report.metrics : {...demoStats, monthly:example.monthly, hourly:example.hourly,
     characters:example.characters, nightStart:10};
-  return {...base, clientCount:clients.length,
+  return {...base, clientCount:clients.length, toolLead,
     clients:hiddenItems.has('clientNames') ? [] : rows,
     topics:hiddenItems.has('topics') ? [] : topics,
     top:hiddenItems.has('topics') ? null : topics[0]};
 }
 
 function highlights() {
-  if (report) return {first:report.first?.text, last:report.last?.text, ...report.letter};
-  const {letter, maskedQuestions, dossier} = excerpts, project = dossier.projectCards[0];
+  if (report) {
+    const entries = {first:report.first?.text, last:report.last?.text, ...report.letter};
+    const dossier = report.metrics.dossier;
+    if (dossier) {
+      dossier.projectCards.slice(0,3).forEach((card,i) => {
+        entries['projectCard'+i] = card.project + ': ' + card.whatBuilt;
+      });
+      dossier.monthCards.forEach((card,i) => {
+        entries['monthCard'+i] = card.month + ' · ' + (card.narrativeSummary || card.focusThemes.join(' · '));
+      });
+    }
+    const tokens = report.metrics.tokenUsage;
+    if (tokens?.available) entries.tokenUsage = tokenText(tokens.total) + ' · ' +
+      (tokens.byClient[0]?.label || '') + ' · ' + (tokens.byModelFamily[0]?.label || '');
+    const arch = report.metrics.portrait?.archetypes?.[0];
+    if (arch) entries.archetype = lang==='en'
+      ? (arch.titleEn || arch.titleZh) + ' — ' + (arch.taglineEn || arch.taglineZh)
+      : (arch.titleZh || arch.titleEn) + ' — ' + (arch.taglineZh || arch.taglineEn);
+    if (report.metrics.projects?.length) entries.projects = report.metrics.projects.slice(0,3)
+      .map(p => p.name || t('uncategorized')).join(' · ');
+    return entries;
+  }
+  const {letter, maskedQuestions} = excerpts;
+  const cards = demoStats.dossier.projectCards, months = demoStats.dossier.monthCards;
   return {
     first:choose(maskedQuestions.first), last:choose(maskedQuestions.last),
     theme:choose(letter.theme), sentence:choose(letter.sentence),
     quote1:choose(letter.quotes[0]), quote2:choose(letter.quotes[1]),
-    portrait:choose(project.personalityAndObsession), award:choose(letter.title),
-    comment:choose(project.evolution), nextWish:choose(letter.wish),
-    peak:choose(dossier.monthCards[0].narrativeSummary)
+    portrait:choose(cards[0].personalityAndObsession), award:choose(letter.title),
+    comment:choose(cards[0].evolution), nextWish:choose(letter.wish),
+    peak:choose(months[0].narrativeSummary),
+    projectCard0:cards[0].project + ': ' + cards[0].whatBuilt,
+    projectCard1:cards[1].project + ': ' + cards[1].whatBuilt,
+    projectCard2:cards[2].project + ': ' + cards[2].whatBuilt,
+    monthCard0:months[0].month + ' · ' + months[0].narrativeSummary,
+    monthCard1:months[1].month + ' · ' + months[1].narrativeSummary,
+    monthCard2:months[2].month + ' · ' + months[2].narrativeSummary,
+    tokenUsage:tokenText(demoStats.tokenUsage.total) + ' · ' + demoStats.tokenUsage.byClient[0].label + ' · ' + demoStats.tokenUsage.byModelFamily[0].label,
+    archetype:lang==='en' ? demoArchetype.titleEn + ' — ' + demoArchetype.taglineEn : demoArchetype.titleZh + ' — ' + demoArchetype.taglineZh,
+    projects:demoStats.projects.map(p => p.name).join(' · ')
   };
 }
 function dateFor(key) {
@@ -654,6 +1001,51 @@ function story() {
   const quotes=[quote1,quote2];
   const hiddenOrMissing = keys => t(keys.some(k=>hiddenItems.has(k)) ? 'hidden' : 'noLetter');
   const conversationText = a.conversationsUnavailable ? '' : t(a.estimated?'estimated':'conversations',{n:number(a.conversations ?? 0)});
+
+  // Ledger caption values. Always paired with "about" and a source label.
+  const tokenHidden = hiddenItems.has('tokenUsage');
+  const tu = a.tokenUsage;
+  const tokenReady = !tokenHidden && !!(tu && tu.available);
+  const tokenTotal = tokenReady ? tokenText(tu.total) : '';
+  const tokenCache = tokenReady ? tokenText(tu.cacheRead) : '';
+  const tokenFresh = tokenReady ? tokenText(tu.fresh) : '';
+  let tokenPeakMonth = '', tokenPeakValue = '';
+  if (tokenReady) {
+    const index = tu.monthly.reduce((best,row,i) => row.total > (tu.monthly[best]?.total ?? -1) ? i : best, 0);
+    tokenPeakMonth = new Date(Date.UTC(yearOfRecap(), index, 1)).toLocaleDateString(lang,{month:'long',timeZone:'UTC'});
+    tokenPeakValue = tokenText(tu.monthly[index].total);
+  }
+  const clientNamesHidden = hiddenItems.has('clientNames');
+  const tokenClient = tokenReady && !clientNamesHidden ? (tu.byClient[0]?.label || '') : '';
+  const tokenModel = tokenReady ? (tu.byModelFamily[0]?.label || '') : '';
+
+  // Rhythm and mainstays.
+  const activityReady = a.sessions != null && a.assistantMessages != null && a.toolActions != null;
+  const toolLead = activityReady && !clientNamesHidden ? a.toolLead : null;
+  const projectsHidden = hiddenItems.has('projects');
+  const projectRows = projectsHidden ? [] : (a.projects || []).slice(0,3)
+    .map(p => ({...p, label:p.name || t('uncategorized')}));
+  const archRaw = a.portrait?.archetypes?.[0];
+  const archetype = archRaw && !hiddenItems.has('archetype') ? {
+    title: lang==='en' ? (archRaw.titleEn || archRaw.titleZh) : (archRaw.titleZh || archRaw.titleEn),
+    tagline: lang==='en' ? (archRaw.taglineEn || archRaw.taglineZh) : (archRaw.taglineZh || archRaw.taglineEn),
+    evidence: lang==='en' ? (archRaw.evidenceEn || archRaw.evidenceZh) : (archRaw.evidenceZh || archRaw.evidenceEn)
+  } : null;
+
+  // Project cards and month cards. Only the first three project cards appear on screen.
+  const cardsRaw = a.dossier?.projectCards || [];
+  const cc = text => Array.from(String(text || '')).slice(0, 180).join('');
+  const projectCards = cardsRaw.slice(0,3).filter((card,i) =>
+    !hiddenItems.has('projectCards') && !hiddenItems.has('projectCard'+i) && card.project && card.whatBuilt);
+  const cardHidden = hiddenItems.has('projectCards') || cardsRaw.slice(0,3).some((_,i) => hiddenItems.has('projectCard'+i));
+  const projectTotal = a.dossier?.totalProjects || cardsRaw.length || 0;
+  const monthsRaw = a.dossier?.monthCards || [];
+  const monthCards = monthsRaw.filter((card,i) =>
+    !hiddenItems.has('monthCards') && !hiddenItems.has('monthCard'+i));
+  const monthHidden = hiddenItems.has('monthCards') || monthsRaw.some((_,i) => hiddenItems.has('monthCard'+i));
+  const monthLeads = monthCards.slice().sort((x,y) =>
+    ((y.activity?.turns ?? 0) + y.itemCount) - ((x.activity?.turns ?? 0) + x.itemCount)).slice(0,2);
+
   const captions = [
     report ? [yearOfRecap()+' · '+t('app'), t(report.sampled?'scanNote':'ask')] : [t('hello',example)+' '+t('ask'),t('intro')],
     report ? [t('totalSummary',{messages:number(a.messages),turns:number(a.total)}),conversationText]
@@ -668,6 +1060,27 @@ function story() {
     a.hoursUnavailable ? [t('noHours')] : !a.total ? [t('noData')] : report ? [t('hourSummary',{hour,night:a.nightShare+'%'})] :
       [t('nightA',{hour}),t('nightB',{night:a.nightShare+'%',
         ratio:(sum(a.hourly.filter((_,i)=>a.night(i)))*6/a.total).toFixed(1)})],
+    tokenReady ? [
+      t('ledgerA',{total:tokenTotal}),
+      t('ledgerB',{cache:tokenCache,fresh:tokenFresh}),
+      t('ledgerC',{month:tokenPeakMonth,value:tokenPeakValue}),
+      tokenClient && tokenModel ? t('ledgerD',{client:tokenClient,model:tokenModel})
+        : tokenClient ? t('ledgerDClient',{client:tokenClient}) : ''
+    ].filter(Boolean) : [t(tokenHidden ? 'hidden' : 'noTokens')],
+    activityReady ? [
+      t('rhythmA',{sessions:number(a.sessions),assistant:number(a.assistantMessages),tools:number(a.toolActions)}),
+      toolLead ? t('rhythmB',{client:toolLead.name,actions:number(toolLead.toolActions)}) : '',
+      t('rhythmC',{background:number(a.backgroundSessions ?? 0),subagent:number(a.subagentSessions ?? 0)}),
+      archetype ? t('archetypeA',{title:archetype.title,tagline:archetype.tagline}) : ''
+    ].filter(Boolean) : [archetype ? t('archetypeA',{title:archetype.title,tagline:archetype.tagline}) : t('noData')],
+    projectCards.length ? [
+      t('workA',{n:number(projectTotal)}),
+      ...projectCards.map(card => t('workCard',{project:card.project,summary:cc([card.whatBuilt,card.evolution].filter(Boolean).join(' '))}))
+    ] : [t(cardHidden ? 'hidden' : 'noData')],
+    monthCards.length ? [
+      t('monthsA',{n:number(monthsRaw.length)}),
+      ...monthLeads.map(card => t('monthLead',{month:monthLabel(card.month),summary:card.narrativeSummary || card.focusThemes.join(' · ')}))
+    ] : [t(monthHidden ? 'hidden' : 'noData')],
     report ? [t('charsSummary',{chars}),t('basis',{size})] : [t('bookA',{chars}),t('bookB',{size,books:a.books})],
     !term ? [placeholder('topics')] : [t(report?'topicSummary':'topicA',{term,mentions:number(a.top.count)}),
       !report && t('topicB',{growth:a.top.late/a.top.early})],
@@ -677,13 +1090,15 @@ function story() {
     [...quotes,portrait],
     [title && (report?t('yearAward',{title}):t('awardA',{name:example.name,title})),comment,wish]
   ].map(lines => lines.filter(Boolean));
-  const emptyText = {9:hiddenOrMissing(['theme','sentence']),10:hiddenOrMissing(['quote1','quote2','portrait']),
-    11:hiddenOrMissing(['award','comment','nextWish'])};
-  for (const i of [9,10,11]) if (!captions[i].length) captions[i].push(emptyText[i]);
+  const emptyText = {13:hiddenOrMissing(['theme','sentence']),14:hiddenOrMissing(['quote1','quote2','portrait']),
+    15:hiddenOrMissing(['award','comment','nextWish'])};
+  for (const i of [13,14,15]) if (!captions[i].length) captions[i].push(emptyText[i]);
+  for (const i of [6,7,8,9]) if (!captions[i].length) captions[i].push(t('noData'));
   return {month,hour,term,size,chars,first,final,theme,sentence,quotes,title,wish,portrait,comment,
-    conversationText,captions};
+    conversationText,captions,
+    tokenReady,tokenHidden,activityReady,archetype,projectCards,projectTotal,cardHidden,
+    monthCards,monthLeads,monthsTotal:monthsRaw.length,monthHidden,projectsHidden,projectRows,toolLead};
 }
-
 // All artwork uses a 450 × 800 camera. Cache noisy textures and intricate line
 // work once. Only the guide, parallax, and the current shot move between frames.
 function surface(width = W, height = H, scale = 2, canvas = document.createElement('canvas')) {
@@ -1356,9 +1771,73 @@ function drawHorizon(c) {
   fill(c,gradient(c,0,320,0,460,[[0,'#02081000'],[.62,'#020810e8'],[1,'#02081000']]),0,320,W,140);
 }
 
+function drawLedger(c) {
+  glow(c,225,392,232,'#058fa342',.62);
+  const tu=stats.tokenUsage;
+  if (!tu || !tu.available) return;
+  const totals=tu.monthly.map(m=>m.total);
+  const max=Math.max(...totals,1), base=448;
+  for (let i=0;i<12;i++) {
+    const h=Math.max(totals[i] ? 3 : 0, totals[i]/max*86);
+    const x=monthX(i);
+    fill(c,gradient(c,0,base-h,0,base,[[0,'#b8fdff'],[1,'#0a5c76']]),x-6,base-h,12,h);
+    if (i===peak(totals)) glow(c,x,base-h,16,'#54ecff77');
+  }
+  segment(c,26,base,424,base,'#57869966',.8);
+  for (let i=0;i<12;i++) dot(c,monthX(i),base+11,1.2,'#9feaff77');
+}
+
+function drawRhythm(c) {
+  glow(c,225,330,220,'#067e9452',.55);
+  const bars=stats.monthlyToolActions || [];
+  const max=Math.max(...bars,1), base=452;
+  bars.forEach((value,i)=>{
+    const h=value ? Math.max(3, value/max*70) : 0;
+    const x=monthX(i);
+    fill(c,gradient(c,0,base-h,0,base,[[0,'#7ff3ff'],[1,'#0a4058']]),x-5,base-h,10,h);
+  });
+  segment(c,26,base,424,base,'#4f7e8f66',.8);
+  c.save();
+  c.globalCompositeOperation='lighter';
+  for (let i=0;i<44;i++) {
+    const x=28+((i*73)%396), y=180+((i*47)%230);
+    dot(c,x,y,.8+((i*13)%5)*.25,'rgba(120,232,255,.22)');
+  }
+  c.restore();
+}
+
+function drawWork(c) {
+  glow(c,225,360,215,'#067f9b45',.55);
+  const cards=stats.dossier?.projectCards || [];
+  const count=Math.max(1,Math.min(cards.length || 3,3));
+  for (let i=0;i<count;i++) {
+    const y=160+i*132;
+    segment(c,26,y+6,424,y+6,'#5fd8ef2e',.7);
+    segment(c,26,y+122,424,y+122,'#5fd8ef22',.6);
+    for (let j=0;j<4;j++) dot(c,412-j*9,y+16,1.6,'#7ceeff66');
+  }
+  for (let i=0;i<24;i++) {
+    const x=36+((i*97)%380);
+    dot(c,x,140+((i*53)%390),.7,'rgba(150,240,255,.18)');
+  }
+}
+
+function drawMonths(c) {
+  glow(c,225,360,205,'#058ca54a',.55);
+  const cards=stats.dossier?.monthCards || [];
+  const count=Math.max(1,cards.length || 3);
+  const gap=Math.min(58,Math.floor(410/count));
+  segment(c,24,164,24,168+Math.min(count,12)*gap,'#63e7ff55',1.2);
+  for (let i=0;i<Math.min(cards.length,12);i++) {
+    const y=162+i*gap;
+    dot(c,24,y+7,3.1,'#bdfbff');
+    glow(c,24,y+7,10,'#35e6ff66');
+  }
+}
+
 const art = [drawOpening,drawTotal,drawFibers,drawMountains,drawCalendar,drawHours,
-             drawBook,drawGalaxy,drawRoute,drawDoor,drawLetter,drawHorizon];
-const vignette = [0, .17, .21, .09, .16, .14, .1, .07, .11, .08, .16, 0];
+             drawLedger,drawRhythm,drawWork,drawMonths,drawBook,drawGalaxy,drawRoute,drawDoor,drawLetter,drawHorizon];
+const vignette = [0, .17, .21, .09, .16, .14, .12, .12, .1, .1, .1, .07, .11, .08, .16, 0];
 
 // Text stays selectable by accessibility tools. Fixture strings go only to
 // textContent or Canvas text functions, including the future extract fields.
@@ -1451,7 +1930,104 @@ function buildShot(index, data) {
       for (let i=0;i<24;i+=4) center(pad((i+12)%24)+':00',470,'mono small',8+i*(380/23),54);
       center(a.nightShare+'%  '+t(report?'nightWindow':'clockWindow'),528,'note accent',24,402);
       break;
-    case 6:
+    case 6: {
+      center(t('ledger'),80,'kicker gem');
+      if (!data.tokenReady) { center(placeholder('tokenUsage','noTokens'),300,'white'); break; }
+      const tu = a.tokenUsage;
+      const total = tokenText(tu.total);
+      fit(center(total,116,'center number'),total,7,84);
+      center(t('ledgerTotal'),204,'note accent');
+      center(t(tu.source==='magpie'?'tokenSourceMagpie':'tokenSourceLocal'),232,'small');
+      const cache = tokenText(tu.cacheRead), fresh = tokenText(tu.fresh);
+      fit(center(cache,278,'title',27,190),cache,8,34);
+      center(t('cacheRead'),326,'small',27,190);
+      fit(center(fresh,278,'title',233,190),fresh,8,34);
+      center(t('freshTokens'),326,'small',233,190);
+      const monthlyTotals = tu.monthly.map(row => row.total);
+      const top = peak(monthlyTotals);
+      monthlyTotals.forEach((_,i)=>center(pad(i+1),472,'mono '+(i===top?'accent':'small'),monthX(i)-16,32));
+      center(t('topClients')+' · '+(tu.byClient[0]?.label || '—'),512,'small',34,382);
+      center(t('topModels')+' · '+(tu.byModelFamily[0]?.label || '—'),546,'small',34,382);
+      break;
+    }
+    case 7: {
+      center(t('rhythm'),80,'kicker gem');
+      if (!data.activityReady && !data.archetype) { center(placeholder('rhythm','noData'),300,'white'); break; }
+      if (data.activityReady) {
+        fit(center(number(a.toolActions),116,'number'),number(a.toolActions),8,84);
+        center(t('toolActions'),204,'ask');
+        stat(a.sessions,'sessions',27,246);
+        stat(a.assistantMessages,'assistantReplies',233,246);
+        if (data.toolLead) center(t('topTool',{client:data.toolLead.name,actions:number(data.toolLead.toolActions)}),342,'small accent',20,410);
+        line(t('projectsLabel'),378,'small',34,382);
+        if (data.projectsHidden) center(t('hidden'),406,'small white');
+        else data.projectRows.forEach((p,i) => {
+          const y=402+i*29;
+          const nameEl=line(p.label,y,'small white clip',34,236);
+          if (Array.from(p.label).length>20) nameEl.style.fontSize='12px';
+          const meta=line(number(p.turns)+' '+t('turnsShort')+' · '+number(p.toolActions)+' '+t('actionsShort'),y,'mono accent',260,160);
+          meta.style.textAlign='right';
+        });
+      } else {
+        center(t('noData'),260,'white');
+      }
+      const archY = data.activityReady ? 486 : 300;
+      if (data.archetype) {
+        center(t('archetype'),archY,'small accent');
+        fit(center(data.archetype.title,archY+22,'title'),data.archetype.title,12,26);
+        const tag=line(data.archetype.tagline,archY+58,'small clip',34,382);
+        tag.style.fontSize='12px'; tag.style.lineHeight='1.35'; tag.style.webkitLineClamp='2';
+      } else {
+        center(t(hiddenItems.has('archetype') ? 'hidden' : 'noData'),archY+28,'small');
+      }
+      break;
+    }
+    case 8: {
+      center(t('work'),80,'kicker gem');
+      const countText=t('projectCards',{n:number(data.projectTotal || data.projectCards.length)});
+      fit(center(countText,116,'title'),countText,16,32);
+      if (!data.projectCards.length) {
+        center(placeholder('projectCards',data.cardHidden ? 'hidden' : 'noData'),310,'white');
+        break;
+      }
+      data.projectCards.forEach((card,i) => {
+        const y=176+i*132;
+        const name=line(card.project,y,'note accent',34,382);
+        name.style.fontSize='19px'; name.style.fontWeight='600';
+        const built=line(card.whatBuilt,y+28,'small white clip',34,382);
+        built.style.fontSize='14px'; built.style.lineHeight='1.35'; built.style.webkitLineClamp='2';
+        if (card.evolution) {
+          const evo=line(card.evolution,y+70,'small clip',34,382);
+          evo.style.fontSize='12px'; evo.style.lineHeight='1.3'; evo.style.webkitLineClamp='1';
+        }
+        if (card.activity && card.activity.turns != null) {
+          line(t('workMeta',{turns:number(card.activity.turns),actions:number(card.activity.toolActions ?? 0),
+            sessions:number(card.activity.sessions ?? 0)}),y+96,'mono accent clip',34,382);
+        }
+      });
+      break;
+    }
+    case 9: {
+      center(t('months'),80,'kicker gem');
+      const countText=t('monthCards',{n:number(data.monthsTotal || data.monthCards.length)});
+      fit(center(countText,116,'title'),countText,16,32);
+      if (!data.monthCards.length) {
+        center(placeholder('monthCards',data.monthHidden ? 'hidden' : 'noData'),310,'white');
+        break;
+      }
+      const gap=Math.min(58,Math.floor(410/Math.max(1,data.monthCards.length)));
+      data.monthCards.forEach((card,i) => {
+        const y=162+i*gap;
+        const ml=line(monthLabel(card.month),y,'mono accent clip',34,86);
+        ml.style.fontSize='11px';
+        const themes=line(card.focusThemes.join(' · ') || t('months'),y,'small white clip',122,294);
+        themes.style.fontSize='13px'; themes.style.webkitLineClamp='1';
+        const summary=line(card.narrativeSummary || card.workLifeShift || '',y+18,'small clip',34,382);
+        summary.style.fontSize='11.5px'; summary.style.lineHeight='1.35'; summary.style.webkitLineClamp='2';
+      });
+      break;
+    }
+    case 10:
       center(t('books'),99,'kicker gem');
       fit(heading(data.chars,137,'number center'),data.chars,8,84);
       center(t(report?'allChars':'chars'),236,'note');
@@ -1459,7 +2035,7 @@ function buildShot(index, data) {
       fit(center(volumes,500,'title'),volumes,14,45);
       center(t('basis',{size:data.size}),560,'small');
       break;
-    case 7:
+    case 11:
       center(t('topics'),97,'kicker gem');
       if (!a.top) { center(placeholder('topics'),310,'white ink'); break; }
       for(const {id,count,label} of a.topics) {
@@ -1472,14 +2048,14 @@ function buildShot(index, data) {
       center(report?number(a.top.count):a.top.early+'   →   '+a.top.late,500,'title');
       center(t(report?'counted':'halves',data),560,'small',20,410);
       break;
-    case 8:
+    case 12:
       for (const [key,value,y] of [['first',data.first,105],['last',data.final,402]]) {
         line((value ? dateFor(key)+'   /   ' : '')+t(key),y,'kicker');
         excerptLine(value ? '“'+value+'”' : placeholder(key,'noQuestion'),y+40,'quote');
       }
       line(t(report?'safe':'masked'),564,'small');
       break;
-    case 9: {
+    case 13: {
       center(t('theme'),98,'kicker gem');
       const theme=data.theme || placeholder('theme','noLetter');
       fit(heading(theme,404,'word center'),theme,8,71);
@@ -1487,10 +2063,10 @@ function buildShot(index, data) {
       if(data.theme || data.sentence) center(t('letter'),578,'small');
       break;
     }
-    case 10:
+    case 14:
       label('letter');
       if (!data.quotes.some(Boolean) && !data.portrait) {
-        center(data.captions[10][0],308,'white ink');
+        center(data.captions[14][0],308,'white ink');
         break;
       }
       data.quotes.forEach((quote,i)=>excerptLine(quote?'“'+quote+'”':placeholder('quote'+(i+1),'noLetter'),
@@ -1498,7 +2074,7 @@ function buildShot(index, data) {
       label('portrait',498);
       excerptLine(data.portrait || placeholder('portrait','noLetter'),526,'note');
       break;
-    case 11: {
+    case 15: {
       center(headingText(),90,'kicker gem');
       center(t(data.title || hiddenItems.has('award')?'award':'end'),335,'tag');
       const title=data.title || (hiddenItems.has('award') ? t('hidden') : String(yearOfRecap()+1));
@@ -1511,7 +2087,6 @@ function buildShot(index, data) {
   }
   return shot;
 }
-
 const icons={
   privacy:'<path d="M12 3 4 6v6q0 5 8 9 8-4 8-9V6zM9 12l2 2 4-5"/>',
   play:'<path fill="currentColor" d="M6 4v16l13-8z"/>',
@@ -1519,6 +2094,8 @@ const icons={
   prev:'<path d="m15 5-7 7 7 7"/>', next:'<path d="m9 5 7 7-7 7"/>',
   menu:'<path d="M4 6h16M4 12h16M4 18h16"/>', close:'<path d="m6 6 12 12M18 6 6 18"/>',
   speak:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
+  bgm:'<path d="M9 18V5l10-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zm10-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3z"/>',
+  bgmOff:'<path d="M9 18V5l10-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zm10-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM3 3l18 18"/>',
   mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/>',
   save:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   replay:'<path d="M4 4v6h6M4 10a8.3 8.3 0 1 1 .8 7"/>'
@@ -1538,7 +2115,7 @@ let shot, move=null, currentCue=-1, frameId=0, previousTime=null, noticeTimer;
 let guide={x:225, y:292, radius:103};
 const destinations=chapters.map((_,i)=>i===0?guide:i===last?{x:225,y:212,radius:58}:{x:47,y:650,radius:20});
 const progressBars=[], chapterButtons=[];
-const nowInFilm=()=>sum(seconds.slice(0,index))+elapsed;
+const nowInFilm=()=>chapters.slice(0,index).reduce((n,_,i)=>n+(data?sceneSeconds(i):seconds[i]),0)+elapsed;
 
 function notice(message,duration=3000) {
   clearTimeout(noticeTimer);
@@ -1549,8 +2126,15 @@ function notice(message,duration=3000) {
 
 // The approved, translated captions are the only input to either renderer.
 let voiceConfig=null, activeVoice=null, audioContext=null, prepared=null;
+let musicGain=null, musicFilter=null;
+// "silent" (default) plays no audio and shows every caption as readable text;
+// "voice" narrates with background music when a voice is available; "music"
+// drops the narrator and keeps the same expanded reading text.
+let narrationMode='silent', readingScene=-1;
 async function loadVoice() {
   voiceConfig=null;
+  narrationMode='silent';
+  applyMusicDefault();
   if(location.protocol==='file:') return;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),2500);
@@ -1559,12 +2143,192 @@ async function loadVoice() {
       redirect:'error',signal:controller.signal});
     if(!res.ok) return;
     const config=await res.json();
+    narrationMode=['silent','voice','music'].includes(config.mode)?config.mode:'silent';
+    applyMusicDefault();
     const {source,revision}=config;
     if(source==='custom') voiceConfig={source,revision,host:new URL(config.endpoint).host};
     else if(['pokka-mini','neutts-mini-1'].includes(source) && config.models[source]?.state==='installed')
       voiceConfig={source,revision};
   } catch { /* Standalone demo or a server without the optional voice service. */ }
-  finally { clearTimeout(timer); }
+  finally { clearTimeout(timer); applyMusicDefault(); }
+}
+
+// Local procedural ambience: slow pad chords and sparse bell notes synthesised
+// with Web Audio. No audio files, no network, no third-party recordings.
+const musicPreference='neon.recap-demo.music', volumePreference='neon.recap-demo.musicVolume';
+let musicStored=null, musicOn=false, musicVolume=60, musicTimer=0, musicNext=0, musicChord=0;
+const musicVoices=new Set();
+function applyMusicDefault() {
+  musicOn=musicStored==='on'?true:musicStored==='off'?false:narrationMode!=='silent';
+}
+const musicProgressions=[
+  [[50,57,62,66],[47,54,62,66],[43,50,59,62],[45,52,61,64]],
+  [[45,52,57,61],[42,49,57,61],[47,54,62,66],[50,57,62,66]]
+];
+const noteFreq=note=>440*Math.pow(2,(note-69)/12);
+try {
+  const storedMusic=localStorage.getItem(musicPreference);
+  if(storedMusic==='on'||storedMusic==='off') musicStored=storedMusic;
+  const raw=localStorage.getItem(volumePreference);
+  const stored=raw===null || raw==='' ? NaN : Number(raw);
+  if(Number.isFinite(stored) && stored>=0 && stored<=100) musicVolume=stored;
+} catch { /* Storage can be disabled for local files. */ }
+function ensureAudio() {
+  const AudioEngine=window.AudioContext || window.webkitAudioContext;
+  if(!AudioEngine) return null;
+  if(!audioContext) {
+    audioContext=new AudioEngine();
+    if(typeof audioContext.createGain==='function') {
+      musicGain=audioContext.createGain();
+      if(typeof audioContext.createBiquadFilter==='function') {
+        musicFilter=audioContext.createBiquadFilter();
+        musicFilter.type='lowpass';
+        musicFilter.frequency.value=1500;
+        musicFilter.Q.value=0.4;
+        musicFilter.connect(musicGain);
+      }
+      musicGain.connect(audioContext.destination);
+    }
+  }
+  if(audioContext.state==='suspended') audioContext.resume?.();
+  return audioContext;
+}
+function musicLevel() {
+  return musicOn ? (musicVolume/100)*.55*(readingLayout()?1:.55) : 0;
+}
+function applyMusicVolume() {
+  const gain=musicGain?.gain;
+  if(!gain) return;
+  const value=musicLevel();
+  if(audioContext && typeof gain.setTargetAtTime==='function')
+    gain.setTargetAtTime(value,audioContext.currentTime,0.4);
+  else gain.value=value;
+}
+function musicNote(c,freq,at,duration,peak,type) {
+  if(typeof c.createOscillator!=='function' || typeof c.createGain!=='function') return;
+  const osc=c.createOscillator(), g=c.createGain();
+  osc.type=type||'sine';
+  osc.frequency.value=freq;
+  const gain=g.gain, attack=Math.min(1.8,duration*.35), release=Math.min(2.6,duration*.45);
+  if(typeof gain.setValueAtTime==='function' && typeof gain.exponentialRampToValueAtTime==='function') {
+    gain.setValueAtTime(0.0001,at);
+    gain.exponentialRampToValueAtTime(peak,at+attack);
+    gain.setValueAtTime(peak,Math.max(at+attack,at+duration-release));
+    gain.exponentialRampToValueAtTime(0.0001,at+duration);
+  } else gain.value=peak;
+  osc.connect(g);
+  g.connect(musicFilter || musicGain || c.destination);
+  const item={osc,gain:g};
+  musicVoices.add(item);
+  osc.onended=()=>{ musicVoices.delete(item); try { osc.disconnect(); g.disconnect(); } catch { /* Closed. */ } };
+  osc.start(at);
+  osc.stop(at+duration+.05);
+}
+function stopMusicVoices() {
+  for(const item of musicVoices) {
+    try {
+      const gain=item.gain?.gain;
+      if(audioContext && gain && typeof gain.cancelScheduledValues==='function' && typeof gain.setTargetAtTime==='function') {
+        gain.cancelScheduledValues(audioContext.currentTime);
+        gain.setTargetAtTime(0.0001,audioContext.currentTime,0.3);
+        item.osc.stop(audioContext.currentTime+1.3);
+      } else item.osc.stop();
+    } catch { /* Already stopped. */ }
+  }
+  musicVoices.clear();
+}
+function scheduleMusic() {
+  if(!audioContext || !musicOn || !playing) return;
+  const now=audioContext.currentTime;
+  if(musicNext<now-0.5) musicNext=now+0.05;
+  while(musicNext<now+1.2) {
+    const at=musicNext, length=5.2;
+    const progression=musicProgressions[Math.abs(index)%musicProgressions.length];
+    const chord=progression[musicChord%progression.length];
+    for(const note of chord) musicNote(audioContext,noteFreq(note),at,length*1.4,.075,'sine');
+    musicNote(audioContext,noteFreq(chord[0]-12),at,length*1.45,.05,'triangle');
+    musicNote(audioContext,noteFreq(chord[2]+12),at+1.7,2.9,.05,'sine');
+    musicNote(audioContext,noteFreq(chord[1]+12),at+3.6,2.6,.04,'sine');
+    musicChord++;
+    musicNext+=length;
+  }
+}
+function pumpMusic() {
+  musicTimer=0;
+  if(!playing || !musicOn || !audioContext) return;
+  scheduleMusic();
+  musicTimer=setTimeout(pumpMusic,450);
+}
+function syncMusic(reset=false) {
+  if(playing && musicOn && !audioContext) ensureAudio();
+  if(!audioContext) return;
+  if(reset || !playing || !musicOn) {
+    clearTimeout(musicTimer);
+    musicTimer=0;
+    stopMusicVoices();
+  }
+  applyMusicVolume();
+  if(playing && musicOn && !musicTimer) {
+    musicNext=audioContext.currentTime+0.05;
+    musicChord=(Math.max(0,index)*2)%4;
+    pumpMusic();
+  }
+}
+function readingWeight(text) {
+  let weight=0;
+  for(const ch of String(text)) weight+=ch.charCodeAt(0)>255?1:.55;
+  return weight;
+}
+function readingSeconds(captions) {
+  let cjk=0, latin=0;
+  for(const text of captions) for(const ch of String(text)) ch.charCodeAt(0)>255?cjk++:latin++;
+  return cjk/4.2+latin/13.5+2.2+Math.max(0,captions.length-1)*.8;
+}
+function readingLayout() {
+  if(!data) return narrationMode!=='voice';
+  return narrationMode!=='voice' || (!activeVoice && !localVoice());
+}
+function sceneSeconds(i) {
+  const base=seconds[i]||1;
+  if(!data || !data.captions[i]) return base;
+  return readingLayout() ? Math.max(base,Math.ceil(readingSeconds(data.captions[i])*10)/10) : base;
+}
+function cueTime(i,c) {
+  const total=sceneSeconds(i), cues=data.captions[i];
+  if(!readingLayout()) return total*(c+1)/cues.length;
+  const weights=cues.map(text=>Math.max(6,readingWeight(text)));
+  return total*sum(weights.slice(0,c+1))/sum(weights);
+}
+// With no narrator the whole scene text is shown as a readable paragraph and
+// the active sentence is highlighted as the cue advances.
+function renderReading(cueIndex) {
+  const cues=data.captions[index], subtitle=$('subtitle');
+  if(readingScene!==index) {
+    readingScene=index;
+    subtitle.replaceChildren();
+    cues.forEach((text,i)=>{
+      const span=document.createElement('span');
+      span.className='cue'+(i===cueIndex?' current':'');
+      span.textContent=text;
+      subtitle.append(span);
+    });
+    const total=cues.reduce((n,text)=>n+readingWeight(text),0);
+    subtitle.style.fontSize=(total>150?12:total>118?13.5:total>88?15:16.5)+'px';
+  } else {
+    for(let i=0;i<subtitle.children.length;i++)
+      subtitle.children[i].className='cue'+(i===cueIndex?' current':'');
+  }
+}
+function syncLayout() {
+  const reading=readingLayout();
+  $('narration').setAttribute('class',reading?'reading':'');
+  $('sound').hidden=narrationMode==='music';
+  if(!reading && readingScene!==-1) {
+    readingScene=-1;
+    if(data) $('subtitle').textContent=data.captions[index][Math.max(0,currentCue)];
+  }
+  if(reading && data && currentCue>=0) renderReading(currentCue);
+  soundIcon(); musicIcon(); applyMusicVolume();
 }
 function clearPrepared() {
   prepared?.controller.abort();
@@ -1598,9 +2362,9 @@ async function playAudio(text) {
   lastAccent=null;
   speechLimit=performance.now()+13000;
   try {
-    const AudioEngine=window.AudioContext || window.webkitAudioContext;
-    audioContext ??= new AudioEngine();
-    if(audioContext.state==='suspended') await audioContext.resume();
+    const engine=ensureAudio();
+    if(!engine) throw Error();
+    if(engine.state==='suspended') await engine.resume();
     if(utterance!==pending) return;
     const clip=await prepare(text).promise;
     if(utterance!==pending) return;
@@ -1623,7 +2387,8 @@ async function playAudio(text) {
     utterance=null;
     clearPrepared();
     activeVoice=null;
-    soundIcon();
+    syncLayout();
+    syncMusic();
     if(issue) notice(t('runtime_'+issue),10000);
     else notice(t(localVoice()?'fallback':'unavailable'));
     speakCue();
@@ -1645,20 +2410,29 @@ function advanceOrb(dt) {
   // Integrate speed instead of multiplying elapsed time when speech changes.
   ripplePhase=(ripplePhase+dt*(.21+.58*voiceLevel))%1;
 }
+let cachedLocalVoice;
 function localVoice() {
-  if (!synth || !window.SpeechSynthesisUtterance) return null;
+  if (cachedLocalVoice!==undefined) return cachedLocalVoice;
+  if (!synth || !window.SpeechSynthesisUtterance) return cachedLocalVoice=null;
   let voices;
   try { voices=synth.getVoices().filter(v=>v.localService===true); }
-  catch { return null; }
+  catch { return cachedLocalVoice=null; }
   const code=lang==='en'?'en-US':lang;
   const match=v=>v.lang.replace('_','-').toLowerCase();
-  return voices.find(v=>match(v)===code.toLowerCase()) ||
+  cachedLocalVoice=voices.find(v=>match(v)===code.toLowerCase()) ||
     voices.find(v=>match(v).split('-')[0]===code.slice(0,2)) || null;
+  return cachedLocalVoice;
 }
 function soundIcon() {
-  const available=activeVoice || localVoice(), on=narration && available;
+  const available=activeVoice || localVoice();
+  const on=narrationMode!=='silent' && narration && !!available;
+  $('sound').hidden=narrationMode==='music';
   button('sound',on?'speak':'mute',available?(on?'mute':'speak'):'unavailable');
   $('sound').setAttribute('aria-pressed',String(Boolean(on)));
+}
+function musicIcon() {
+  button('music',musicOn?'bgm':'bgmOff',musicOn?'bgmOn':'bgmOff');
+  $('music').setAttribute('aria-pressed',String(musicOn));
 }
 function stopVoice(keepPrepared=false) {
   if(keepPrepared!==true) clearPrepared();
@@ -1677,6 +2451,7 @@ function stopVoice(keepPrepared=false) {
 function speakCue() {
   stopVoice(true);
   if(!playing || !narration || currentCue<0) { clearPrepared(); return; }
+  if(narrationMode!=='voice') return;
   if(activeVoice) return playAudio(data.captions[index][currentCue]);
   const voice=localVoice();
   if(!voice) return;
@@ -1707,7 +2482,15 @@ function speakCue() {
 }
 function cue(i) {
   currentCue=i;
-  $('subtitle').textContent=data.captions[index][i];
+  const reading=readingLayout();
+  if(reading) { $('narration').setAttribute('class','reading'); renderReading(i); }
+  else {
+    $('narration').setAttribute('class','');
+    if(readingScene!==-1) readingScene=-1;
+    $('subtitle').textContent=data.captions[index][i];
+  }
+  $('sound').hidden=narrationMode==='music';
+  soundIcon(); musicIcon(); applyMusicVolume();
   speakCue();
 }
 function updateUI() {
@@ -1733,7 +2516,7 @@ function updateProgress() {
   const text=timestamp(nowInFilm());
   if ($('readout').textContent!==text) $('readout').textContent=text;
   progressBars.forEach((bar,i)=>{
-    const ratio=i<index?1:i===index?clamp(elapsed/seconds[index]):0;
+    const ratio=i<index?1:i===index?clamp(elapsed/sceneSeconds(index)):0;
     bar.style.transform='scaleX('+ratio+')';
   });
 }
@@ -1748,11 +2531,15 @@ function translate() {
   $('locale').setAttribute('aria-label',t('language'));
   $('language').textContent=t('short');
   $('sample').textContent=source==='loading'?'…':sourceLabel();
-  $('source').textContent=t(report?.sampled?'scanSource':source,{zone:report?.timeZone});
+  $('source').textContent=source==='loading'&&loadingSeconds?t('rebuilding',{seconds:loadingSeconds}):t(report?.sampled?'scanSource':source,{zone:report?.timeZone});
   $('pick').textContent=t('pick');
   $('pick').disabled=$('start').disabled=source==='loading';
-  $('duration').textContent=t('duration',{count:chapters.length,time:timestamp(sum(seconds))});
+  $('duration').textContent=t('duration',{count:chapters.length,time:timestamp(sum(chapters.map((_,i)=>data?sceneSeconds(i):seconds[i])))});
   $('indexTitle').textContent=t('menu');
+  $('musicLabel').textContent=t('bgm');
+  $('musicValue').textContent=Math.round(musicVolume)+'%';
+  $('musicVolume').value=String(Math.round(musicVolume));
+  $('musicVolume').setAttribute('aria-label',t('bgmVolume'));
   $('transport').setAttribute('aria-label',t('app'));
   button('start','privacy','review',t('review'));
   button('privacy','privacy','review');
@@ -1760,6 +2547,7 @@ function translate() {
   button('again','replay','replay',t('replay'));
   button('save','save','save',t('save'));
   button('close','close','close');
+  musicIcon();
   soundIcon();
   chapterButtons.forEach((b,i)=>{
     b.replaceChildren();
@@ -1788,6 +2576,8 @@ function showShot(target,animate) {
   const old=shot;
   move?.outgoing?.remove();
   index=target;
+  readingScene=-1;
+  $('subtitle').replaceChildren();
   shot=buildShot(index,data);
   $('camera').append(shot);
   if(old && animate && !reduced.matches && playing) {
@@ -1827,10 +2617,10 @@ function trackCamera(dt) {
 function animateDetails(c,time,p) {
   const a=stats, canvas=shot.firstChild;
   const w=Math.sin(time*.66);
-  if(index===0 || index===1 || index===7) {
+  if(index===0 || index===1 || index===11) {
     canvas.style.transform='scale(1.045) translate('+w*6+'px,'+Math.cos(time*.39)*4+'px)';
   }
-  if(playing && (index===1 || index===6)) {
+  if(playing && (index===1 || index===10)) {
     const actual=index===1?a.total:a.characters;
     shot.querySelector('h1').textContent=number(Math.round(actual*ease((elapsed-.37)/1.8)));
   }
@@ -1848,15 +2638,15 @@ function animateDetails(c,time,p) {
       glow(c,35+i*380/23,h,13+6*Math.sin(time*2+i),'#69efffaa');
     }
   }
-  if(index===6 || index===9) {
-    const r=random(948), y=index===6?420:380;
+  if(index===10 || index===13) {
+    const r=random(948), y=index===10?420:380;
     for(let i=0;i<76;i++) {
       const u=(time*.12+r())%1;
       const x=225+(r()-.5)*(40+106*u)+16*Math.sin(5*u);
       dot(c,x,y-165*u,r()*1.6,'rgba(190,249,255,'+Math.sin(u*Math.PI)+')');
     }
   }
-  if(index===8) {
+  if(index===12) {
     const u=clamp((p-.1)*1.75), v=1-u;
     const cubic=(a,b,d,e)=>v**3*a+3*v*v*u*b+3*v*u*u*d+u**3*e;
     flare(c,cubic(65,143,232,373),cubic(351,234,421,292),10+w*2);
@@ -1874,7 +2664,7 @@ function paint(dt) {
     $('space').style.transform='translate('+(Math.sin(t*.08)*17-9*depth)+'px,'+(Math.cos(t*.1)*14-15*depth)+'px)';
     c.save();
     c.globalAlpha=move?smooth((move.time-.38)/.82):1;
-    animateDetails(c,t,elapsed/seconds[index]);
+    animateDetails(c,t,elapsed/sceneSeconds(index));
     c.restore();
     const r=random(72);
     for(let i=0;i<30;i++) {
@@ -1891,7 +2681,7 @@ function frame(now) {
   previousTime=now;
   if(cover || playing) ambient+=dt;
   if (playing) {
-    const cues=data.captions[index].length, until=seconds[index]*(currentCue+1)/cues;
+    const cues=data.captions[index].length, until=cueTime(index,currentCue);
     elapsed=Math.min(elapsed+dt,until);
     if (elapsed>=until && (!utterance || now>=speechLimit)) {
       if (currentCue+1<cues) cue(currentCue+1);
@@ -1919,6 +2709,7 @@ function jump(target,autoplay=playing) {
   showShot(target,target!==index);
   updateUI();
   cue(0);
+  syncMusic(true);
   paint(0);
   requestFrame();
 }
@@ -1931,9 +2722,10 @@ function finish() {
   stopVoice();
   playing=false;
   ended=true;
-  elapsed=seconds[last];
+  elapsed=sceneSeconds(last);
   settle();
   updateUI();
+  syncMusic(true);
   paint(0);
 }
 function toggle() {
@@ -1942,6 +2734,7 @@ function toggle() {
   previousTime=null;
   if(playing) speakCue();
   else stopVoice();
+  syncMusic();
   updateUI();
   requestFrame();
 }
@@ -2046,6 +2839,13 @@ function savePoster() {
 
 // Re-entering review discards the prior film, pending speech and DOM text.
 // Cancelling always returns to a clean cover, never to an unreviewed scene.
+function entryName(key) {
+  if(/^projectCard\d+$/.test(key)) return t('projectCardN',{n:Number(key.slice(11))+1});
+  if(/^monthCard\d+$/.test(key)) return t('monthCardN',{n:Number(key.slice(9))+1});
+  if(key==='tokenUsage') return t('ledger');
+  if(key==='projects') return t('projectsLabel');
+  return t(key);
+}
 function openReview() {
   if (source==='loading' || !$('review').hidden) return;
   stopVoice();
@@ -2055,8 +2855,10 @@ function openReview() {
   touch=null;
   elapsed=0;
   currentCue=-1;
+  readingScene=-1;
   data=null;
-  $('subtitle').textContent='';
+  syncMusic(true);
+  $('subtitle').replaceChildren();
   $('notice').hidden=true;
   showShot(0,false);
   updateUI();
@@ -2067,7 +2869,7 @@ function openReview() {
   $('reviewTitle').textContent=t('review');
   $('reviewHint').textContent=(report?.sampled?t('scanNote')+' ':'')+t('reviewHint');
   $('voiceConsent').checked=false;
-  $('voiceConsentRow').hidden=voiceConfig?.source!=='custom';
+  $('voiceConsentRow').hidden=!(narrationMode==='voice' && voiceConfig?.source==='custom');
   $('voiceConsentLabel').textContent=voiceConfig?.host ? t('consent',{host:voiceConfig.host}) : '';
   $('back').textContent=t('back');
   button('approve','play','start',t('start'));
@@ -2094,7 +2896,7 @@ function openReview() {
     box.type='checkbox';
     box.id='show-'+keys[0];
     box.checked=!keys.some(key=>hiddenItems.has(key));
-    name.textContent=keys.map(key=>t(key)).join(' / ');
+    name.textContent=keys.map(entryName).join(' / ');
     const dates=keys.filter(key=>key==='first'||key==='last').map(dateFor);
     const preview=[...new Set(dates),value].join(' · ');
     box.onchange=()=>{
@@ -2119,21 +2921,23 @@ function closeReview(play) {
   $('reviewList').replaceChildren();
   approved=play;
   if(play) {
-    activeVoice=voiceConfig?.source==='custom' && !$('voiceConsent').checked ? null : voiceConfig;
+    activeVoice=narrationMode==='voice'
+      ? (voiceConfig?.source==='custom' && !$('voiceConsent').checked ? null : voiceConfig)
+      : (voiceConfig && voiceConfig.source!=='custom' ? voiceConfig : null);
     translate();
     start();
   } else $('start').focus({preventScroll:true});
 }
 
 const maxBytes=1024*1024;
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function loadStats(file) {
   if (approved || !cover || !$('review').hidden || (file && source==='loading')) return;
   source='loading';
+  loadingSeconds=0;
   report=null;
   hiddenItems.clear();
   translate();
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),5000);
   try {
     if(file) {
       if(file.size>maxBytes) throw new Error();
@@ -2141,21 +2945,39 @@ async function loadStats(file) {
     } else if(location.protocol==='file:') {
       source='offline';
     } else {
-      const response=await fetch('./stats.json',{mode:'same-origin',credentials:'omit',headers:{'X-Recap-Language':lang},
-        cache:'no-store',redirect:'error',signal:controller.signal});
-      if(response.status===404) source='missing';
-      else {
+      const deadline=Date.now()+120000;
+      for(let round=1;;round++) {
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),5000);
+        let response;
+        try {
+          response=await fetch('./stats.json',{mode:'same-origin',credentials:'omit',headers:{'X-Recap-Language':lang},
+            cache:'no-store',redirect:'error',signal:controller.signal});
+        } finally {
+          clearTimeout(timeout);
+        }
+        if(response.status===202) {
+          if(Date.now()>=deadline) throw new Error();
+          loadingSeconds=round;
+          translate();
+          showShot(index,false);
+          paint(0);
+          await wait(1000);
+          continue;
+        }
+        if(response.status===404) { source='missing'; break; }
         if(!response.ok || Number(response.headers.get('content-length'))>maxBytes) throw new Error();
         const text=await response.text();
         if (text.length>maxBytes) throw new Error();
         report=readStats(JSON.parse(text));
+        break;
       }
     }
     if(report) source='loaded';
   } catch {
     source='invalid';
   } finally {
-    clearTimeout(timeout);
+    loadingSeconds=0;
     await loadVoice();
     translate();
     showShot(0,false);
@@ -2206,6 +3028,7 @@ $('locale').onchange=()=>{
     try { history.replaceState(null,'','?lang='+lang); } catch { /* Restricted history. */ }
   }
   $('notice').hidden=true;
+  cachedLocalVoice=undefined;
   stopVoice();
   translate();
   showShot(index,false);
@@ -2213,12 +3036,34 @@ $('locale').onchange=()=>{
   paint(0);
 };
 $('sound').onclick=()=>{
+  if(narrationMode==='music') return;
   if(!activeVoice && !localVoice()) return notice(t('unavailable'));
+  if(narrationMode==='silent') {
+    narrationMode='voice';
+    narration=true;
+    syncLayout();
+    speakCue();
+    return;
+  }
   narration=!narration;
   soundIcon();
   speakCue();
 };
-synth?.addEventListener?.('voiceschanged',soundIcon);
+$('music').onclick=()=>{
+  musicOn=!musicOn;
+  musicStored=musicOn?'on':'off';
+  try { localStorage.setItem(musicPreference,musicStored); } catch { /* Keep this session's choice. */ }
+  musicIcon();
+  syncMusic();
+};
+$('musicVolume').oninput=()=>{
+  const value=Number($('musicVolume').value);
+  if(Number.isFinite(value)) musicVolume=Math.max(0,Math.min(100,value));
+  try { localStorage.setItem(volumePreference,String(Math.round(musicVolume))); } catch { /* Keep this session's choice. */ }
+  $('musicValue').textContent=Math.round(musicVolume)+'%';
+  applyMusicVolume();
+};
+synth?.addEventListener?.('voiceschanged',()=>{ cachedLocalVoice=undefined; soundIcon(); });
 $('start').onclick=$('privacy').onclick=openReview;
 $('back').onclick=()=>closeReview(false);
 $('approve').onclick=()=>closeReview(true);

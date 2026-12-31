@@ -1377,6 +1377,9 @@ function renderSettingsUI() {
   $("settingDefaultTemplate").value = st.defaultTemplateId || "cn-guofeng";
   $("settingDefaultLang").value = st.defaultLanguage || "zh";
   $("settingFallbackModel").value = st.fallbackModel || "gemini-3-5-flash";
+  if ($("settingFirstTokenTimeout")) {
+    $("settingFirstTokenTimeout").value = String(st.firstTokenTimeoutSec || 300);
+  }
   if ($("settingEnableIllustrations")) $("settingEnableIllustrations").checked = st.enableIllustrations !== false;
   if ($("runIllustCheck")) $("runIllustCheck").checked = st.enableIllustrations !== false;
 
@@ -1389,6 +1392,10 @@ function renderSettingsUI() {
   $("rolesConfigGrid").innerHTML = getRoleDefs().map(({ key, title, badge, hint }) => {
     const cfg = st[key] || { provider: "neon", baseUrl: "", model: "", hasApiKey: false, maskedApiKey: "" };
     const isImg = key === "image";
+    const isWriter = key === "writer";
+    const urlLabel = isWriter ? t("settings.relayUrlLabel") : t("settings.baseUrlLabel");
+    const keyLabel = isWriter ? t("settings.relayKeyLabel") : t("settings.apiKeyLabel");
+    const testLabel = isWriter ? t("settings.relayTestBtn") : t("settings.testConn");
     const presetOpts = Object.entries(VENDOR_PRESETS)
       .filter(([pk]) => !isImg || (pk !== "local-cli" && pk !== "deepseek" && pk !== "anthropic"))
       .map(([pk, pv]) => `<option value="${pk}">${esc(en ? pv.labelEn : pv.label)}</option>`)
@@ -1424,21 +1431,33 @@ function renderSettingsUI() {
           </div>
         </div>
         <div>
-          <label>${esc(t("settings.baseUrlLabel"))}</label>
-          <input class="r-url" value="${esc(cfg.baseUrl || "")}" placeholder="${esc(urlPh)}" />
+          <label>${esc(urlLabel)}</label>
+          <input class="r-url" value="${esc(cfg.baseUrl || "")}" placeholder="${esc(isWriter ? t("settings.relayUrlExample") : urlPh)}" />
         </div>
         <div>
           <label style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <span>${esc(t("settings.apiKeyLabel"))}</span>
+            <span>${esc(keyLabel)}</span>
             ${cfg.hasApiKey ? `<span class="badge b-ok">${esc(t("settings.keyConfigured", { masked: cfg.maskedApiKey }))}</span>` : `<span class="badge b-muted">${esc(t("settings.keyUnset"))}</span>`}
           </label>
           <input type="password" class="r-key" placeholder="${esc(cfg.hasApiKey ? keyKeepPh : keyNewPh)}" autocomplete="off" />
         </div>
         <div class="row-wrap" style="justify-content:space-between;margin-top:2px;">
-          <button class="btn btn-sm test-role-btn" type="button">${esc(t("settings.testConn"))}</button>
+          <div class="row-wrap" style="gap:6px;">
+            ${isWriter ? `<button class="btn btn-sm r-fetch-models" type="button">${esc(t("settings.relayFetchBtn"))}</button>` : ""}
+            <button class="btn btn-sm test-role-btn" type="button">${esc(testLabel)}</button>
+          </div>
           ${cfg.hasApiKey ? `<label style="margin:0;display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" class="r-clear-key" style="width:auto;" /> ${esc(t("settings.clearKey"))}</label>` : ""}
         </div>
         <div class="r-test-msg" style="font-size:12px;min-height:18px;"></div>
+        ${isWriter ? `<div class="r-model-picker" hidden>
+          <label class="r-model-search-label" for="relay-model-search-${key}">${esc(t("settings.relaySearchLabel"))}</label>
+          <div class="r-model-controls">
+            <input type="search" id="relay-model-search-${key}" class="r-model-search" placeholder="${esc(t("settings.relaySearchPlaceholder"))}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="relay-model-options-${key}" />
+            <span class="r-model-count" aria-live="polite"></span>
+          </div>
+          <div class="r-model-options" id="relay-model-options-${key}" role="listbox" aria-label="${esc(t("settings.relayModelsAria"))}" hidden></div>
+          <div class="r-model-empty" role="status" hidden>${esc(t("settings.relayNoMatch"))}</div>
+        </div>` : ""}
       </div>`;
   }).join("");
 
@@ -1481,6 +1500,20 @@ function renderSettingsUI() {
       }
     };
   });
+
+  // 写作 AI：连通性测试 / 获取全部模型拉取中转站模型列表，在可搜索下拉中选中后回填「模型 ID」并自动切到第三方兼容中转。
+  const relay = window.RelayModels;
+  if (relay) {
+    const writerCard = $("rolesConfigGrid").querySelector('.role-card[data-role="writer"]');
+    if (writerCard) {
+      relay.createBindings({
+        fetchImpl: (url, options) => fetch(url, options),
+        t,
+        showToast,
+        document,
+      })(writerCard);
+    }
+  }
 }
 
 async function loadSettings() {
@@ -1508,6 +1541,9 @@ $("saveSettingsBtn").onclick = async () => {
     defaultTemplateId: $("settingDefaultTemplate").value,
     defaultLanguage: $("settingDefaultLang").value,
     fallbackModel: $("settingFallbackModel").value.trim(),
+    firstTokenTimeoutSec: $("settingFirstTokenTimeout")
+      ? Number($("settingFirstTokenTimeout").value) || undefined
+      : undefined,
     enableIllustrations: $("settingEnableIllustrations")
       ? $("settingEnableIllustrations").checked
       : true,

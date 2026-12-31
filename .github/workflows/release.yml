@@ -16,10 +16,10 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
           cache: "npm"
 
       - name: Install dependencies and build
@@ -36,7 +36,7 @@ jobs:
           cp -r dist public scripts skill "$PKG_DIR/"
           cp recap-demo.html "$PKG_DIR/"
           mkdir -p "$PKG_DIR/recap"
-          cp recap/stats.mjs recap/generate.mjs "$PKG_DIR/recap/"
+          cp recap/*.mjs recap/README.md "$PKG_DIR/recap/"
           find "$PKG_DIR/scripts" -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
           find "$PKG_DIR/scripts" -name "*.pyc" -delete 2>/dev/null || true
           cp package.json package-lock.json .env.example README.md README.zh-CN.md CHANGELOG.md LICENSE \

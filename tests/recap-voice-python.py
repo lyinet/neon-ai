@@ -55,6 +55,52 @@ class OfflineAdapterTest(unittest.TestCase):
         with wave.open(io.BytesIO(audio), "rb") as wav:
             self.assertEqual((wav.getnframes(), wav.getframerate()), (240, 24000))
 
+    def test_pokka_q8_bundle_tuple_output_and_language_codes(self):
+        (self.folder / ".installed").write_text('{"repo":"bgub/pokka"}')
+        bundle = self.folder / "pokka-mini-q8"
+        bundle.mkdir()
+        (bundle / "config.json").write_text("{}")
+        (bundle / "model.safetensors").touch()
+        calls = []
+
+        class Samples:
+            ndim, size, dtype = 1, 100, "float32"
+
+            def squeeze(self):
+                return self
+
+            def __mul__(self, factor):
+                return self
+
+            def astype(self, dtype):
+                return self
+
+            def tobytes(self):
+                return bytes(200)
+
+        class Model:
+            SAMPLE_RATE = 24000
+
+            @classmethod
+            def from_pretrained(cls, path, backend="auto"):
+                calls.append((path, backend))
+                return cls()
+
+            def generate(self, text, lang="en"):
+                calls.append((text, lang))
+                return Samples(), {"seconds": 0.01, "sampling_rate": 24000}
+
+        numpy = types.SimpleNamespace(asarray=lambda _: Samples(), clip=lambda a, *_: a)
+        module = types.SimpleNamespace(PokkaTTS=Model)
+        with patch.dict(sys.modules, pokka=module, numpy=numpy):
+            speak = renderer(self.folder)
+            audio_en = speak("Virtual caption", "en")
+            audio_zh = speak("虛擬旁白", "zh-TW")
+        self.assertEqual(calls, [(str(bundle), "cpu"), ("Virtual caption", "en"), ("虛擬旁白", "zh")])
+        with wave.open(io.BytesIO(audio_zh), "rb") as wav:
+            self.assertEqual((wav.getnframes(), wav.getframerate()), (100, 24000))
+        self.assertEqual(audio_en, audio_zh)
+
     def test_missing_native_runtime(self):
         (self.folder / ".installed").write_text('{"repo":"bgub/pokka"}')
         with patch.dict(sys.modules, pokka_tts=None, pokka=None):

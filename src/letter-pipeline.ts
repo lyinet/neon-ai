@@ -11,6 +11,7 @@ import {
   loadSettings,
   streamWithRole,
 } from "./ai-providers.js";
+import { computeLetterStreamTimeouts } from "./stream-timeouts.js";
 import { getSql } from "./db.js";
 import { resolvePythonCommand } from "./runtime.js";
 import {
@@ -498,16 +499,35 @@ async function saveLetterToPostgres(params: {
 async function writeWithWriterRole(
   prompt: string,
   modelOverride: string,
-  onProgress?: (stage: string, detail: string) => void
+  onProgress?: (stage: string, detail: string) => void,
+  firstTokenTimeoutCapSec?: number
 ): Promise<{ text: string; model: string }> {
+  const timeouts = computeLetterStreamTimeouts(prompt.length, firstTokenTimeoutCapSec);
   let first = true;
   let lastReported = 0;
+  let reasoningChars = 0;
+  let lastReasoningReported = 0;
+
+  onProgress?.(
+    "reduce",
+    `模型 ${modelOverride} 正在思考中（提示词约 ${prompt.length} 字，首 token 最长等待 ${Math.round(timeouts.firstChunkTimeoutMs / 1000)} 秒）...`
+  );
 
   const res = await streamWithRole("writer", prompt, {
     modelOverride,
-    firstChunkTimeoutMs: 75_000,
-    idleTimeoutMs: 60_000,
-    totalTimeoutMs: 300_000,
+    firstChunkTimeoutMs: timeouts.firstChunkTimeoutMs,
+    idleTimeoutMs: timeouts.idleTimeoutMs,
+    totalTimeoutMs: timeouts.totalTimeoutMs,
+    onReasoning: (delta) => {
+      reasoningChars += delta.length;
+      if (lastReasoningReported === 0 || reasoningChars - lastReasoningReported >= 400) {
+        lastReasoningReported = reasoningChars;
+        onProgress?.(
+          "reduce",
+          `模型 ${modelOverride} 思考中（已接收约 ${reasoningChars} 字推理过程），请稍候，思考结束后会开始撰写长信...`
+        );
+      }
+    },
     onText: (_delta, accumulated) => {
       if (first) {
         first = false;
@@ -764,7 +784,12 @@ export async function runLetterPipeline(options: RunReviewOptions = {}): Promise
   let letterMarkdown = "";
 
   try {
-    const written = await writeWithWriterRole(finalPrompt, primaryModel, onProgress);
+    const written = await writeWithWriterRole(
+      finalPrompt,
+      primaryModel,
+      onProgress,
+      settings.firstTokenTimeoutSec
+    );
     letterMarkdown = written.text;
     actualModel = written.model;
   } catch (primaryErr) {
@@ -775,7 +800,12 @@ export async function runLetterPipeline(options: RunReviewOptions = {}): Promise
         "reduce_fallback",
         `主模型 ${primaryModel} 异常（${reason}），自动无缝回退至 ${fallbackModel} 继续写信...`
       );
-      const fb = await writeWithWriterRole(finalPrompt, fallbackModel, onProgress);
+      const fb = await writeWithWriterRole(
+        finalPrompt,
+        fallbackModel,
+        onProgress,
+        settings.firstTokenTimeoutSec
+      );
       letterMarkdown = fb.text;
       actualModel = fb.model;
     } else {

@@ -707,6 +707,10 @@
             <label for="settingFallbackModel" data-i18n="settings.fallbackModelLabel">Neon 主写信超时回退模型</label>
             <input id="settingFallbackModel" placeholder="gemini-3-5-flash" />
           </div>
+          <div>
+            <label for="settingFirstTokenTimeout" data-i18n="settings.firstTokenTimeoutLabel">首 token 超时上限（秒，范围 30–600）</label>
+            <input id="settingFirstTokenTimeout" type="number" min="30" max="600" step="10" placeholder="300" />
+          </div>
         </div>
         <label class="check-row" style="margin-top:12px;">
           <input type="checkbox" id="settingEnableIllustrations" checked />
@@ -723,6 +727,28 @@
           <button class="btn btn-primary" id="voiceSave" type="submit" data-i18n="voice.save">Save voice</button>
         </div>
         <fieldset id="voiceOptions" disabled>
+          <div class="voice-mode" role="radiogroup" aria-labelledby="voiceModeLabel" style="margin-bottom:12px;">
+            <span id="voiceModeLabel" data-i18n="voice.mode">Recap narration mode</span>
+            <label class="check-row">
+              <input type="radio" id="voiceModeSilent" name="voiceMode" value="silent" checked />
+              <span data-i18n="voice.modeSilent">Silent · captions only (default)</span>
+            </label>
+            <label class="check-row">
+              <input type="radio" id="voiceModeVoice" name="voiceMode" value="voice" />
+              <span data-i18n="voice.modeVoice">Local voice narration · with soft background music</span>
+            </label>
+            <label class="check-row">
+              <input type="radio" id="voiceModeMusic" name="voiceMode" value="music" />
+              <span data-i18n="voice.modeMusic">Background music only · no voice, expanded on-screen text</span>
+            </label>
+          </div>
+          <div style="max-width:420px;margin-bottom:10px;">
+            <label for="voiceDownloadSource" data-i18n="voice.downloadSource">Model download source</label>
+            <select id="voiceDownloadSource">
+              <option value="official" data-i18n="voice.sourceOfficial">Official · huggingface.co (default)</option>
+              <option value="mirror" data-i18n="voice.sourceMirror">Mirror · hf-mirror.com (optional)</option>
+            </select>
+          </div>
           <label class="check-row">
             <input type="radio" name="voiceSource" value="browser" checked />
             <span data-i18n="voice.browser">Local browser speech</span>
@@ -741,7 +767,7 @@
             </div>
             <details>
               <summary data-i18n="voice.repository">Model source</summary>
-              <label for="repo-pokka-mini" data-i18n="voice.repoHint">Optional Hugging Face repository ID</label>
+              <label for="repo-pokka-mini" data-i18n="voice.repoHint">Optional Hugging Face repository ID · defaults to bgub/pokka (official)</label>
               <input id="repo-pokka-mini" placeholder="bgub/pokka" maxlength="160" spellcheck="false" autocomplete="off" />
             </details>
           </div>
@@ -758,8 +784,8 @@
             </div>
             <details>
               <summary data-i18n="voice.repository">Model source</summary>
-              <label for="repo-neutts-mini-1" data-i18n="voice.requiredRepo">Trusted Hugging Face repository ID</label>
-              <input id="repo-neutts-mini-1" placeholder="owner/model" maxlength="160" spellcheck="false" autocomplete="off" />
+              <label for="repo-neutts-mini-1" data-i18n="voice.requiredRepo">Hugging Face repository ID · defaults to neuphonic/neutts-mini-1 (official)</label>
+              <input id="repo-neutts-mini-1" placeholder="neuphonic/neutts-mini-1" maxlength="160" spellcheck="false" autocomplete="off" />
             </details>
           </div>
           </div>
@@ -911,6 +937,7 @@
   <script src="/i18n.js"></script>
   <script src="/poster.js"></script>
   <script src="/voice.js"></script>
+  <script src="/relay-models.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

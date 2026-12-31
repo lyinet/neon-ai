@@ -8,14 +8,34 @@ import { createInterface } from "node:readline";
 const models = ["pokka-mini", "neutts-mini-1"] as const;
 type Model = typeof models[number];
 type Source = Model | "browser" | "custom";
+type DownloadSource = "official" | "mirror";
+type Mode = "silent" | "voice" | "music";
 type Settings = {
-  source: Source, revision: string, name: string, endpoint: string, voice: string, secret: string
+  source: Source, revision: string, name: string, endpoint: string, voice: string, secret: string,
+  downloadSource: DownloadSource, mode: Mode, modeVersion: number
 };
 type Job = { state: "downloading" | "failed" | "installed" | "missing" | "unknown" | "paused", received: number, total: number, repo: string };
-const empty: Settings = { source: "browser", revision: "", name: "", endpoint: "", voice: "", secret: "" };
+const empty: Settings = { source: "browser", revision: "", name: "", endpoint: "", voice: "", secret: "", downloadSource: "official", mode: "silent", modeVersion: 2 };
 const isModel = (id: string): id is Model => models.some(key => key === id);
 const validRepo = (s: string) => /^[\w-]{1,64}\/[\w-][\w.-]{0,95}$/.test(s) && !s.includes("..");
-const hub = "https://huggingface.co";
+// 官方源为 Hugging Face 官方域名；镜像源仅作为可选下载源，默认始终走官方。
+export const VOICE_OFFICIAL_HUB = "https://huggingface.co";
+export const VOICE_MIRROR_HUB = "https://hf-mirror.com";
+export const VOICE_DEFAULT_REPOS: Record<Model, string> = {
+  "pokka-mini": "bgub/pokka",
+  "neutts-mini-1": "neuphonic/neutts-mini-1",
+};
+const hubs: Record<DownloadSource, string> = { official: VOICE_OFFICIAL_HUB, mirror: VOICE_MIRROR_HUB };
+function parseDownloadSource(raw: unknown, fallback: DownloadSource = "official"): DownloadSource {
+  if (raw === undefined || raw === null || raw === "") return fallback;
+  if (raw === "official" || raw === "mirror") return raw;
+  throw Error();
+}
+function parseMode(raw: unknown, fallback: Mode = "silent"): Mode {
+  if (raw === undefined || raw === null || raw === "") return fallback;
+  if (raw === "silent" || raw === "voice" || raw === "music") return raw;
+  throw Error();
+}
 const MiB = 1024 * 1024;
 
 function field(raw: unknown, length: number) {
@@ -52,18 +72,18 @@ async function bounded(response: Response, limit: number, write?: (bytes: Uint8A
   } finally { await reader.cancel().catch(() => {}); }
 }
 
-async function hubJson(route: string) {
+async function hubJson(hub: string, route: string) {
   const result = await fetch(hub + "/api/models" + route, { redirect: "error", signal: AbortSignal.timeout(15000) });
   return JSON.parse((await bounded(result, 2 * MiB)).toString("utf8"));
 }
 
 type HubFile = { rfilename:string, size:number, blobId?:string, lfs?:{sha256:string} };
 type Plan = { repo:string, sha:string, files:HubFile[] };
-const pokka = "bgub/pokka";
+const pokka = VOICE_DEFAULT_REPOS["pokka-mini"];
 const partial = (dir:string,id:Model) => path.join(dir,"." + id + ".partial");
 const safeName = (name:string) => typeof name === "string" && name.length <= 200 &&
   name.split("/").every(part => /^[\w-][\w.-]*$/.test(part) && !part.endsWith(".")) &&
-  /\.(?:json|txt|model|safetensors|onnx|onnx_data|onnx\.data|tokens|vocab|npy|npz|gguf|tiktoken)$/i.test(name);
+  /\.(?:json|txt|md|gz|bin|model|safetensors|onnx|onnx_data|onnx\.data|tokens|vocab|npy|npz|gguf|tiktoken)$/i.test(name);
 
 function planFor(repo:string, info:{sha:string, siblings:HubFile[]}):Plan {
   if (!/^[a-f0-9]{40}$/.test(info.sha)) throw Error();
@@ -72,6 +92,12 @@ function planFor(repo:string, info:{sha:string, siblings:HubFile[]}):Plan {
   const mini = /^(?:pokka[-_.]?)?mini\//i;
   if (repo === pokka && files.some(f => mini.test(f.rfilename) && /\.(onnx|safetensors|gguf)$/.test(f.rfilename))) {
     files = files.filter(f => mini.test(f.rfilename) || (!f.rfilename.includes("/") && !/\.(onnx|safetensors|gguf)$/.test(f.rfilename)));
+  } else if (repo === pokka) {
+    // The published Mini bundle lives in its own subfolder (pokka-mini-q8/).
+    const bundle = "pokka-mini-q8/";
+    if (files.some(f => f.rfilename === bundle + "config.json" && f.rfilename.startsWith(bundle))) {
+      files = files.filter(f => f.rfilename.startsWith(bundle));
+    }
   }
   const names = new Set(files.map(f => f.rfilename));
   const supported = files.some(({rfilename:n}) =>
@@ -102,7 +128,7 @@ async function fileSize(file:string) {
 
 // Resume only against the exact same repository, commit and manifest. Rehash
 // the saved prefix, including the Git blob header for non-LFS files.
-async function transfer(stage:string, plan:Plan, f:HubFile, job:Job) {
+async function transfer(hub:string, stage:string, plan:Plan, f:HubFile, job:Job) {
   const file = path.join(stage,f.rfilename);
   await fs.mkdir(path.dirname(file),{recursive:true,mode:0o700});
   if (await fs.realpath(path.dirname(file)) !== path.dirname(file)) throw Error();
@@ -155,11 +181,11 @@ async function transfer(stage:string, plan:Plan, f:HubFile, job:Job) {
   }
 }
 
-async function install(dir:string,id:Model,job:Job) {
+async function install(hub:string,dir:string,id:Model,job:Job) {
   const stage = partial(dir,id);
   try {
     if (!job.repo) { job.state = "unknown"; return; }
-    const plan = planFor(job.repo,await hubJson("/" + job.repo + "?blobs=true"));
+    const plan = planFor(job.repo,await hubJson(hub,"/" + job.repo + "?blobs=true"));
     job.total = plan.files.reduce((sum,f)=>sum + f.size,0);
     const marker = path.join(stage,".plan");
     const manifest = JSON.stringify(plan);
@@ -171,7 +197,7 @@ async function install(dir:string,id:Model,job:Job) {
     if (previous && !matching) await fs.rm(stage,{recursive:true,force:true});
     await fs.mkdir(stage,{recursive:true,mode:0o700});
     if (!matching) await fs.writeFile(marker,manifest,{mode:0o600,flag:"wx"});
-    for (const file of plan.files) await transfer(stage,plan,file,job);
+    for (const file of plan.files) await transfer(hub,stage,plan,file,job);
     if (job.received !== job.total) throw Error();
     await fs.writeFile(path.join(stage,".installed"),JSON.stringify({...job,state:"installed",sha:plan.sha}),{mode:0o600});
     await fs.rename(stage,path.join(dir,id));
@@ -288,7 +314,16 @@ export function createVoiceService(root:string, allowed:(req:IncomingMessage)=>b
   let saving = false;
 
   async function readSettings():Promise<Settings> {
-    try { return JSON.parse(await fs.readFile(file,"utf8")); }
+    try {
+      const raw = JSON.parse(await fs.readFile(file,"utf8")) as Partial<Settings>;
+      // Settings saved before the silent mode existed keep no modeVersion.
+      // Treat them as the new default (captions only) until saved again.
+      let mode: Mode = "silent";
+      if (raw.modeVersion === 2) {
+        try { mode = parseMode(raw.mode, "silent"); } catch { mode = "silent"; }
+      }
+      return {...empty, ...raw, downloadSource: parseDownloadSource(raw.downloadSource), mode, modeVersion: 2};
+    }
     catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return empty; throw e; }
   }
   async function status(id:Model):Promise<Job> {
@@ -309,7 +344,9 @@ export function createVoiceService(root:string, allowed:(req:IncomingMessage)=>b
       if (target !== old.endpoint && old.secret && !supplied && !data.clear) throw Error();
       const secret = data.clear ? "" : supplied || old.secret;
       if ((secret && !target) || (source === "custom" && !(name && target && voice))) throw Error();
-      const next: Settings = {source, name, endpoint:target, voice, secret, revision:randomUUID()};
+      const downloadSource = parseDownloadSource(data.downloadSource, old.downloadSource);
+      const mode = parseMode(data.mode, old.mode);
+      const next: Settings = {source, name, endpoint:target, voice, secret, revision:randomUUID(), downloadSource, mode, modeVersion:2};
       await fs.mkdir(dir,{recursive:true,mode:0o700});
       const stage = file + "." + randomUUID();
       try {
@@ -329,14 +366,19 @@ export function createVoiceService(root:string, allowed:(req:IncomingMessage)=>b
     try {
       if (route === "/api/voice" && (req.method === "GET" || req.method === "POST")) {
         const config = req.method === "POST" ? await save(await bodyOf(req)) : await readSettings();
-        const {source, revision, name, endpoint, voice, secret} = config;
-        return json({source,revision,name,endpoint,voice,hasSecret:!!secret,
+        const {source, revision, name, endpoint, voice, secret, downloadSource, mode, modeVersion} = config;
+        return json({source,revision,name,endpoint,voice,hasSecret:!!secret,downloadSource,mode,modeVersion,
           models:{"pokka-mini":await status("pokka-mini"),"neutts-mini-1":await status("neutts-mini-1")}});
       }
       const data = await bodyOf(req);
       if (route === "/api/voice/download") {
-        const id = field(data.id,32), repo = field(data.repo ?? "",160) || (id==="pokka-mini" ? pokka : "");
-        if (!isModel(id) || (repo && !validRepo(repo))) throw Error();
+        const id = field(data.id,32);
+        if (!isModel(id)) throw Error();
+        const repo = field(data.repo ?? "",160) || VOICE_DEFAULT_REPOS[id];
+        if (repo && !validRepo(repo)) throw Error();
+        const saved = await readSettings();
+        const downloadSource = parseDownloadSource(data.downloadSource, saved.downloadSource);
+        const hub = hubs[downloadSource];
         await fs.mkdir(dir,{recursive:true,mode:0o700});
         const before = await status(id);
         if (before.state === "installed" || before.state === "downloading") return json(before);
@@ -344,7 +386,7 @@ export function createVoiceService(root:string, allowed:(req:IncomingMessage)=>b
         if ([...jobs.values()].some(j=>j.state==="downloading")) throw Error();
         const job:Job = {state:"downloading",received:0,total:0,repo};
         jobs.set(id,job);
-        void install(dir,id,job);
+        void install(hub,dir,id,job);
         return json(job);
       }
       if (route !== "/api/voice/speech") return res.writeHead(404).end();

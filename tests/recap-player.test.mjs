@@ -28,6 +28,7 @@ const summary = buildRecapStats(rows, {year, letter, timeZone:'Asia/Taipei'});
 // operations, reject non-finite coordinates and collect text sent to each sink.
 async function player({body=summary, status=200, file=false, search='', saved, motion=false, config={source:'browser'}, speech, noBrowser=false}={}) {
   const audio=[], spoken=[], printed=[], requests=[], storage=new Map([['neon.recap-demo.language',saved]]);
+  const oscillators=[];
   const encodings=[], downloads=[], cleanup=[], revoked=[];
   const noop=()=>{};
   const events={};
@@ -87,7 +88,7 @@ async function player({body=summary, status=200, file=false, search='', saved, m
   };
   const context=Object.assign(vm.createContext(vm.constants.DONT_CONTEXTIFY),{
     document, location:{protocol:file?'file:':'http:',search}, URLSearchParams, AbortController,
-    history:{replaceState:noop}, localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
+    history:{replaceState:noop}, localStorage:{getItem:k=>storage.get(k) ?? null,setItem:(k,v)=>storage.set(k,v)},
     requestAnimationFrame:()=>1, matchMedia:()=>({matches:!motion,addEventListener:noop}),
     getComputedStyle:()=>({fontFamily:'sans-serif'}), addEventListener:noop,
     setTimeout:(fn,delay)=>{if(delay===30000) cleanup.push(fn); return 1;},
@@ -97,9 +98,21 @@ async function player({body=summary, status=200, file=false, search='', saved, m
       static revokeObjectURL(url) { revoked.push(url); }
     },
     AudioContext:class {
+      constructor(){ this.currentTime=0; this.state='running'; this.destination={}; }
       decodeAudioData=async bytes=>({duration:2,bytes});
       createBufferSource=()=>({
         connect:noop,disconnect:noop,stop(){ this.stopped=true; },start(){ audio.push(this); }
+      });
+      createGain=()=>({
+        gain:{value:1,setTargetAtTime(value){this.value=value;},setValueAtTime(){},
+          exponentialRampToValueAtTime(){},cancelScheduledValues(){}},
+        connect:noop,disconnect:noop
+      });
+      createBiquadFilter=()=>({type:'',frequency:{value:0},Q:{value:0},connect:noop,disconnect:noop});
+      createOscillator=()=>({
+        type:'',frequency:{value:0},connect:noop,disconnect:noop,
+        start(at){ this.started=at; oscillators.push(this); },
+        stop(at){ this.stopped=at; }
       });
     },
     speechSynthesis:noBrowser?null:{
@@ -127,7 +140,8 @@ async function player({body=summary, status=200, file=false, search='', saved, m
   }
   function playAll() {
     const scenes=[];
-    for(let i=0;i<12;i++) {
+    const total = evaluate('chapters.length');
+    for(let i=0;i<total;i++) {
       evaluate('jump('+i+',true); for(let j=1;j<data.captions[index].length;j++) cue(j); elapsed=3; paint(0); settle()');
       scenes.push(get('camera').textContent);
     }
@@ -136,7 +150,7 @@ async function player({body=summary, status=200, file=false, search='', saved, m
     return scenes;
   }
   return {get, click, change, hide, playAll, spoken, printed, storage, requests, evaluate, events, audio,
-    encodings, downloads, cleanup, revoked};
+    oscillators, encodings, downloads, cleanup, revoked};
 }
 
 test('S1 letter projection, main entry, default locale and three aligned dictionaries', async () => {
@@ -201,17 +215,21 @@ test('all scenes use engine counts, local time, reviewed letter and translated t
   assert.match(scenes[3],/January.*2/);
   assert.match(scenes[4],/3.*1.*Your messages by month/);
   assert.match(scenes[5],/00:00.*67%/);
-  assert.match(scenes[6],new RegExp(String(summary.totalCharacters)));
-  assert.match(scenes[7],/Testing/);
-  assert.match(scenes[8],/how to test.*what.*music/);
-  assert.match(scenes[9],/Orchard.*Plant a tree/);
-  assert.match(scenes[10],/Apple blossoms.*Lemon blossoms.*gardener/);
-  assert.match(scenes[11],/The Planter.*grow.*2025.*harvest/);
+  assert.match(scenes[6],/No token usage available/);
+  assert.match(scenes[7],/No data/);
+  assert.match(scenes[8],/No data/);
+  assert.match(scenes[9],/No data/);
+  assert.match(scenes[10],new RegExp(String(summary.totalCharacters)));
+  assert.match(scenes[11],/Testing/);
+  assert.match(scenes[12],/how to test.*what.*music/);
+  assert.match(scenes[13],/Orchard.*Plant a tree/);
+  assert.match(scenes[14],/Apple blossoms.*Lemon blossoms.*gardener/);
+  assert.match(scenes[15],/The Planter.*grow.*2025.*harvest/);
   assert.match(p.printed.join(' '),/LOCAL.*2024.*The Planter.*harvest/);
   assert.doesNotMatch([...scenes,...p.spoken,...p.printed].join(' '),/Mira|Wayfinder|2026|Fictional data|DEMO/);
   for (const [lang,topic] of [['zh-CN','测试'],['zh-TW','測試']]) {
     p.change(lang);
-    assert(p.playAll()[7].includes(topic));
+    assert(p.playAll()[11].includes(topic));
     assert.equal(p.storage.get('neon.recap-demo.language'),lang);
   }
 });
@@ -228,8 +246,8 @@ test('preview gates playback and redacts scenes, speech, replay, locale changes 
   p.click('approve');
   assert.equal(p.get('reviewList').textContent,'');
   const output=p.playAll();
-  assert.match(output[8],/Hidden.*music/);
-  assert.match(output[10],/Hidden.*Lemon blossoms/);
+  assert.match(output[12],/Hidden.*music/);
+  assert.match(output[14],/Hidden.*Lemon blossoms/);
   p.click('again');
   p.change('zh-TW');
   output.push(...p.playAll());
@@ -240,7 +258,7 @@ test('preview gates playback and redacts scenes, speech, replay, locale changes 
   assert.doesNotMatch(p.get('camera').textContent,/blossoms/);
   p.hide('last');
   p.click('approve');
-  assert.doesNotMatch(p.playAll()[8],/music/);
+  assert.doesNotMatch(p.playAll()[12],/music/);
 });
 
 test('offline file choice, identical questions, no letter and no accidental demo fields',async()=>{
@@ -260,9 +278,9 @@ test('offline file choice, identical questions, no letter and no accidental demo
   p.click('approve');
   const scenes=p.playAll();
   assert.match(scenes[2],/100%/);
-  assert.doesNotMatch(scenes[8],/how to test/);
+  assert.doesNotMatch(scenes[12],/how to test/);
   assert.doesNotMatch(scenes.join(' '),/Wayfinder|Mira|Access|2026/);
-  assert.match(scenes[9],/No letter/);
+  assert.match(scenes[13],/No letter/);
 });
 
 test('valid empty, assistant-only and many-client summaries never fall back to mock counts',async()=>{
@@ -288,16 +306,16 @@ test('404 and malformed summaries are explicitly marked as demo through export',
     p.click('approve');
     const scenes=p.playAll();
     assert.match(scenes[0],/Mira/);
-    assert.match(scenes[8],/Hidden/);
+    assert.match(scenes[12],/Hidden/);
     assert.match(p.printed.join(' '),/DEMO/);
   }
 });
 
 test('full timeline completes, one field can be changed after replay and the poster is regenerated',async()=>{
-  const p=await player({search:'?lang=en'});
+  const p=await player({search:'?lang=en',config:{source:'browser',mode:'voice'}});
   p.click('start');
   p.click('approve');
-  p.evaluate('for(let i=0;i<=1500 && !ended;i++) frame(i*100)');
+  p.evaluate('for(let i=0;i<=4000 && !ended;i++) frame(i*100)');
   assert.equal(p.evaluate('ended'),true);
   assert.match(p.spoken.join(' '),/Orchard.*Apple blossoms.*harvest/);
   p.click('again');
@@ -306,7 +324,7 @@ test('full timeline completes, one field can be changed after replay and the pos
   p.click('approve');
   p.change('zh-TW');
   assert.equal(p.storage.get('year_letter_ui_lang'),'zh-TW');
-  p.evaluate('jump(11); finish(); poster()');
+  p.evaluate('jump(15); finish(); poster()');
   assert.match(p.printed.join(' '),/The Planter/);
   assert.doesNotMatch(p.printed.join(' '),/harvest/);
 });
@@ -318,7 +336,7 @@ test('the final button downloads a local PNG with the approved title, theme and 
   p.click('approve');
   p.click('save');
   assert.equal(p.encodings.length,0);
-  p.evaluate('jump(11,false)');
+  p.evaluate('jump(15,false)');
   p.click('next');
   assert.equal(p.get('outro').hidden,false);
   const requests=p.requests.length;
@@ -405,15 +423,15 @@ test('metadata-only prompts and reviewed excerpt aliases use no demo content',as
   assert.doesNotMatch(p.get('reviewList').textContent,/First question|Last question/);
   p.click('approve');
   const scenes=p.playAll();
-  assert.match(scenes[8],/No excerpt available/);
-  assert.match(scenes[9],/Exploration/);
+  assert.match(scenes[12],/No excerpt available/);
+  assert.match(scenes[13],/Exploration/);
   assert.match(p.printed.join(' '),/Theme of the year Exploration/);
-  assert.match(scenes[10],/First.*Second.*Curious/);
-  assert.match(scenes[11],/Keep going/);
+  assert.match(scenes[14],/First.*Second.*Curious/);
+  assert.match(scenes[15],/Keep going/);
 });
 
 const settleAudio=()=>new Promise(resolve=>setImmediate(resolve));
-const localConfig=(source,state='installed')=>({source,revision:'fixture',models:{[source]:{state}}});
+const localConfig=(source,state='installed')=>({source,revision:'fixture',mode:'voice',models:{[source]:{state}}});
 const synthesis=p=>p.requests.filter(([url])=>url==='/api/voice/speech').map(([,o])=>JSON.parse(o.body));
 
 test('both downloaded voices pre-render just one cue ahead and cancel on mute or re-review',async()=>{
@@ -450,7 +468,7 @@ test('both downloaded voices pre-render just one cue ahead and cancel on mute or
 });
 
 test('remote speech needs a fresh preview opt-in and sees only translated, approved captions',async()=>{
-  const config={source:'custom',revision:'fixture',endpoint:'https://voice.example.org/v1/audio/speech'};
+  const config={source:'custom',revision:'fixture',mode:'voice',endpoint:'https://voice.example.org/v1/audio/speech'};
   const p=await player({config});
   p.click('start');
   assert.equal(p.get('voiceConsentRow').hidden,false);
@@ -465,7 +483,7 @@ test('remote speech needs a fresh preview opt-in and sees only translated, appro
   assert.deepEqual(synthesis(p),[]);
   p.click('approve');
   await settleAudio();
-  for(let i=0;i<12;i++) {
+  for(let i=0;i<p.evaluate('chapters.length');i++) {
     p.evaluate('jump('+i+',true)');
     await settleAudio();
     for(let j=1;j<p.evaluate('data.captions[index].length');j++) {
@@ -542,5 +560,233 @@ test('missing local runtime shows an actionable localized message and keeps capt
     assert.match(p.get('notice').textContent,/pip install pokka-tts/);
     assert.equal(p.evaluate('activeVoice'),null);
     assert(p.get('subtitle').textContent);
+  }
+});
+
+test('music-only mode drops the narrator, shows each scene as a readable paragraph and synthesises local ambience',async()=>{
+  const config={source:'pokka-mini',revision:'fixture',mode:'music',models:{'pokka-mini':{state:'installed'}}};
+  const p=await player({config,noBrowser:true,search:'?lang=zh'});
+  p.click('start');
+  p.click('approve');
+  await settleAudio();
+  assert.equal(p.evaluate('narrationMode'),'music');
+  assert.deepEqual(synthesis(p),[]);
+  assert.equal(p.spoken.length,0);
+  assert.equal(p.audio.length,0);
+  assert.deepEqual(p.requests.map(([url])=>url),['./stats.json','/api/voice']);
+  // Every cue of the opening scene is on screen before the first highlight advances.
+  assert.equal(p.get('narration').class,'reading');
+  assert.equal(p.get('sound').hidden,true);
+  const first=Array.from(p.evaluate('data.captions[0]'));
+  for(const cue of first) assert(p.get('subtitle').textContent.includes(cue));
+  assert.equal(p.get('subtitle').children.length,first.length);
+  assert.match(p.get('subtitle').children[0].className,/cue current/);
+  assert.match(p.get('subtitle').children[1].className,/^cue$/);
+  assert.equal(p.evaluate('musicOn'),true);
+  assert.equal(p.evaluate('musicVolume'),60);
+  assert.equal(p.get('musicValue').textContent,'60%');
+  assert.equal(p.get('musicVolume').value,'60');
+  // Local synthesis only: oscillators start with finite frequencies and soft ramps.
+  assert(p.oscillators.length>=4);
+  assert(p.oscillators.every(osc=>Number.isFinite(osc.frequency.value) && osc.frequency.value>50 && osc.frequency.value<900));
+  assert(p.oscillators.every(osc=>Number.isFinite(osc.started) && osc.started>=0));
+  // Cue advance only highlights the next sentence; all text stays readable.
+  p.evaluate('cue(1)');
+  assert.equal(p.get('subtitle').children.length,first.length);
+  assert.equal(p.get('subtitle').children[0].className,'cue');
+  assert.match(p.get('subtitle').children[1].className,/cue current/);
+  // Toggle and volume persist locally and silence/restore the master gain.
+  p.click('music');
+  assert.equal(p.evaluate('musicOn'),false);
+  assert.equal(p.storage.get('neon.recap-demo.music'),'off');
+  assert.equal(p.get('music')['aria-pressed'],'false');
+  p.click('music');
+  assert.equal(p.evaluate('musicOn'),true);
+  p.get('musicVolume').value='30';
+  p.get('musicVolume').oninput();
+  assert.equal(p.storage.get('neon.recap-demo.musicVolume'),'30');
+  assert.equal(p.get('musicValue').textContent,'30%');
+  // Long captions extend a scene so the reading text is never rushed.
+  const base=Array.from(p.evaluate('seconds'));
+  assert(p.evaluate('sceneSeconds(11)')>=base[11]);
+  assert(p.evaluate('sceneSeconds(11)')>0);
+  // All scenes keep their complete captions on screen and navigation keeps music local.
+  for(let i=0;i<p.evaluate('chapters.length');i++) {
+    const cues=Array.from(p.evaluate('data.captions['+i+']'));
+    assert(cues.length>0);
+    p.evaluate('jump('+i+',true); paint(0); settle()');
+    assert.equal(p.get('subtitle').children.length,cues.length);
+    for(const cue of cues) assert(p.get('subtitle').textContent.includes(cue));
+    assert.doesNotMatch(p.get('camera').textContent,/undefined|null|NaN|Infinity/);
+  }
+  const count=p.oscillators.length;
+  p.evaluate('finish()');
+  assert.equal(p.evaluate('ended'),true);
+  assert.equal(p.get('narration').hidden,true);
+  assert.deepEqual(p.requests.map(([url])=>url),['./stats.json','/api/voice']);
+  assert(p.oscillators.length>=count);
+});
+
+test('saved voice mode still narrates with the local model and keeps the music toggle available',async()=>{
+  const config={source:'pokka-mini',revision:'fixture',mode:'voice',models:{'pokka-mini':{state:'installed'}}};
+  const p=await player({config,noBrowser:true});
+  p.click('start');
+  p.click('approve');
+  await settleAudio();
+  assert.equal(p.evaluate('narrationMode'),'voice');
+  assert.equal(synthesis(p).length,2);
+  assert.equal(p.audio.length,1);
+  assert.equal(p.get('narration').class,'');
+  assert.equal(p.get('sound').hidden,false);
+  assert.equal(p.get('music').hidden,false);
+  assert(p.oscillators.length>=4);
+});
+
+function richBody() {
+  const body=buildRecapStats(rows,{year,letter,timeZone:'Asia/Taipei'});
+  const monthly=body.monthly.map((m,i)=>({...m,
+    assistantMessages:i===1?1:0, toolActions:i===1?9:0, sessions:i===1?2:0}));
+  const clients=body.clients.map(c=>({...c,
+    turns:c.messages-(c.client==='Codex'?1:0), assistantMessages:c.client==='Codex'?1:0,
+    toolActions:c.client==='Codex'?9:1, sessions:c.client==='Codex'?2:1}));
+  const monthlyTokens=Array.from({length:12},(_,i)=>({month:i+1,
+    total:i===0?1000000000:0, input:i===0?100000000:0, output:i===0?50000000:0,
+    cacheRead:i===0?830000000:0, cacheWrite:i===0?20000000:0, fresh:i===0?150000000:0, requests:i===0?1200:0}));
+  return {...body, assistantMessages:2, toolActions:10, sessions:3, backgroundSessions:1, subagentSessions:2,
+    monthly, clients,
+    projects:[{project:'orchard',turns:12,assistantMessages:14,toolActions:40,sessions:3},
+      {project:'greenhouse',turns:5,assistantMessages:6,toolActions:12,sessions:2}],
+    tokenUsage:{source:'magpie',available:true,total:1000000000,input:100000000,output:50000000,
+      cacheRead:830000000,cacheWrite:20000000,reasoning:0,fresh:150000000,requests:1200,hitRate:0.87,
+      monthly:monthlyTokens,
+      byClient:[{label:'Codex',tokens:700000000,requests:800},{label:'Claude Code',tokens:300000000,requests:400}],
+      byModelFamily:[{label:'deepseek-v4.1-flash',tokens:600000000,requests:600},{label:'Other',tokens:400000000,requests:600}]},
+    dossier:{totalProjects:42,projectCards:[
+      {project:'Orchard',whatBuilt:'Built a fictional orchard planner.',evolution:'Grew from one tree to a whole season.',
+        activity:{turns:12,toolActions:40,sessions:3}},
+      {project:'Greenhouse',whatBuilt:'Kept seedlings alive with reminders.',evolution:'',
+        activity:{turns:5,toolActions:12,sessions:2}}
+    ],monthCards:[
+      {month:'2024-01',itemCount:9,focusThemes:['Orchard','Planning'],narrativeSummary:'January planted the first seed.',
+        activity:{turns:9,toolActions:30,sessions:2}},
+      {month:'2024-11',itemCount:14,focusThemes:['Harvest'],narrativeSummary:'November gathered the harvest.'}
+    ]},
+    portrait:{archetypes:[{id:'craft',titleEn:'The Craft Perfectionist',titleZh:'器物美学家',
+      taglineEn:'Rough edges never survive your review.',taglineZh:'粗糙的边缘过不了你的眼睛。',
+      evidenceEn:'Across Orchard.',evidenceZh:'围绕 Orchard。'}],
+      keywords:[{label:'Orchard',kind:'project',count:4,weight:5}]}};
+}
+
+test('silent mode is the default: captions stay readable, no voice or music starts, and both options remain available',async()=>{
+  const p=await player({config:{source:'browser',mode:'silent'}});
+  p.click('start');
+  p.click('approve');
+  await settleAudio();
+  assert.equal(p.evaluate('narrationMode'),'silent');
+  assert.equal(p.get('narration').class,'reading');
+  assert.equal(p.spoken.length,0);
+  assert.equal(p.audio.length,0);
+  assert.equal(p.oscillators.length,0);
+  assert.equal(p.evaluate('musicOn'),false);
+  assert.equal(p.get('sound').hidden,false);
+  assert.equal(p.get('sound').title,'Enable narration');
+  assert.equal(p.get('music')['aria-pressed'],'false');
+  assert.equal(p.get('subtitle').children.length,p.evaluate('data.captions[0].length'));
+  // Music can still be enabled from silent mode and persists locally.
+  p.click('music');
+  assert.equal(p.evaluate('musicOn'),true);
+  assert.equal(p.storage.get('neon.recap-demo.music'),'on');
+  assert(p.oscillators.length>0);
+  // The sound button switches from silent to voice narration.
+  p.click('sound');
+  assert.equal(p.evaluate('narrationMode'),'voice');
+  assert(p.spoken.length>0);
+  assert.equal(p.get('narration').class,'');
+});
+
+test('token ledger, rhythm, project cards and month cards render with labelled sources and split counts',async()=>{
+  const p=await player({body:richBody(),search:'?lang=en'});
+  p.click('start');
+  const review=p.get('reviewList').textContent;
+  assert.match(review,/The token ledger.*1B.*Codex.*deepseek-v4\.1-flash/);
+  assert.match(review,/Project card 1.*Orchard.*orchard planner/);
+  assert.match(review,/Month card 1.*2024-01.*first seed/);
+  assert.match(review,/Your AI archetype.*Craft Perfectionist/);
+  assert.match(review,/Top projects.*orchard.*greenhouse/);
+  p.click('approve');
+  const scenes=p.playAll();
+  assert.match(scenes[6],/1B.*countable tokens this year.*Magpie ledger.*830M.*cache reads.*150M.*new input \+ output/);
+  assert.match(scenes[6],/Top client · Codex.*Main model family · deepseek-v4\.1-flash/);
+  assert.match(scenes[7],/10.*tool actions.*3.*sessions.*2.*assistant replies/);
+  assert.match(scenes[7],/Busiest tool: Codex · 9 actions.*orchard.*greenhouse/);
+  assert.match(scenes[7],/Your AI archetype.*The Craft Perfectionist.*Rough edges/);
+  assert.match(scenes[8],/42 project cards.*Orchard.*orchard planner.*12 turns · 40 actions · 3 sessions.*Greenhouse/);
+  assert.match(scenes[9],/2 month cards.*January.*Orchard · Planning.*January planted the first seed.*November gathered the harvest/);
+  // Captions state token totals with "about" and the source, and include the counts.
+  const captions=Array.from(p.evaluate('data.captions.flat()')).join(' ');
+  assert.match(captions,/About 1B tokens are countable this year/);
+  assert.match(captions,/830M were cache reads; new input and output came to 150M/);
+  assert.match(captions,/Codex used the most tokens; deepseek-v4\.1-flash was your main model family/);
+  assert.match(captions,/worked across 3 sessions; assistants replied 2 times and tools ran 10 actions/);
+  assert.match(captions,/Background and sub-sessions stayed out of the count: 1 background, 2 sub-sessions/);
+  assert.match(captions,/42 project cards trace what you built this year/);
+  assert.match(captions,/2 month cards kept the themes you returned to/);
+  const total=p.evaluate('chapters.reduce((n,_,i)=>n+sceneSeconds(i),0)');
+  assert(total>=240 && total<=360,'duration '+total);
+});
+
+test('more than five client or model splits fold into Other and keep token and request totals',async()=>{
+  const body=richBody();
+  const clients=[["Alpha",300,30],["Beta",200,20],["Gamma",150,15],["Delta",100,10],["Epsilon",90,9],["Zeta",80,8],["Eta",80,8]]
+    .map(([label,tokens,requests])=>({label,tokens:tokens*1000000,requests}));
+  const models=[["m1",250,25],["m2",200,20],["m3",150,15],["m4",100,10],["m5",100,10],["m6",100,10],["m7",100,10]]
+    .map(([label,tokens,requests])=>({label,tokens:tokens*1000000,requests}));
+  body.tokenUsage={...body.tokenUsage,total:1000000000,requests:100,byClient:clients,byModelFamily:models};
+  const p=await player({body,search:'?lang=en'});
+  p.click('start');
+  const usage=p.evaluate('report.metrics.tokenUsage');
+  for(const rows of [usage.byClient,usage.byModelFamily]) {
+    assert.equal(rows.length,5);
+    assert.ok(rows.some(row=>row.label==='Other'));
+    assert.equal(rows.reduce((n,row)=>n+row.tokens,0),1000000000);
+    assert.equal(rows.reduce((n,row)=>n+row.requests,0),100);
+    assert(rows.every(row=>row.share>=0));
+  }
+  p.click('approve');
+  p.playAll();
+});
+
+test('local token fallback labels partial coverage and hiding new excerpts works across scenes and speech',async()=>{
+  const body=richBody();
+  body.tokenUsage={...body.tokenUsage,source:'local',byModelFamily:[],byClient:[{label:'Codex',tokens:1000000000,requests:0}]};
+  const p=await player({body,config:{source:'browser',mode:'voice'},search:'?lang=zh'});
+  p.click('start');
+  for(const id of ['tokenUsage','projectCard0','monthCard0','archetype','projects']) p.hide(id);
+  p.click('approve');
+  const scenes=p.playAll();
+  assert.match(scenes[6],/已隐藏/);
+  assert.match(scenes[7],/已隐藏/);
+  assert.match(scenes[8],/Greenhouse/);
+  assert.doesNotMatch(scenes[8],/orchard planner/);
+  assert.match(scenes[9],/November gathered the harvest/);
+  assert.doesNotMatch(scenes[9],/January planted/);
+  // The old letter theme "Orchard" may remain in its own scene; hidden new excerpts must not leak.
+  assert.doesNotMatch(scenes.join(' '),/orchard planner|January planted|Craft Perfectionist|\b1B\b/);
+  assert.doesNotMatch(p.spoken.join(' '),/orchard planner|January planted|Craft Perfectionist|1B/);
+  const local=await player({body,search:'?lang=en'});
+  local.click('start');
+  local.click('approve');
+  const out=local.playAll();
+  assert.match(out[6],/Local session records · partial coverage/);
+  assert.doesNotMatch(out[6],/deepseek|Other/);
+});
+
+test('demo and rich timelines stay between four and six minutes in silent reading mode',async()=>{
+  for(const options of [{status:404},{body:richBody()}]){
+    const p=await player(options);
+    p.click('start');
+    p.click('approve');
+    const total=p.evaluate('chapters.reduce((n,_,i)=>n+sceneSeconds(i),0)');
+    assert(total>=240 && total<=360,'duration '+total);
   }
 });

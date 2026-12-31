@@ -15,7 +15,6 @@ from extract_common import (
     find_existing_paths,
     get_app_data_dirs,
     get_local_share_dirs,
-    ts_to_date,
 )
 
 

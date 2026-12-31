@@ -41,7 +41,7 @@
 
 ## ⚡ 一行一键安装
 
-环境要求：**Node.js `>= 18`**（推荐 `>= 20`）· **Python `>= 3.10`**（仅使用标准库，无需 `pip install`）。
+环境要求：**Node.js `>= 18`**（运行测试需 Node.js `>= 24`，见[运行测试](#-运行测试)）· **Python `>= 3.10`**（仅使用标准库，无需 `pip install`）。
 
 ### macOS / Linux 一行安装并启动
 
@@ -95,13 +95,13 @@ irm https://raw.githubusercontent.com/lyinet/neon-ai/main/install.ps1 | iex
 
 ## 🎬 一键回顾动画
 
-**一键回顾**用 12 幕动画串起这一年的对话。你可以看到最活跃的时段、常用的工具和首尾两次提问的变化。加入信件摘录后，还能看到年度称号和年度主题。界面首次启动默认为英文，切换到简体中文或繁體中文后会记住选择。
+**一键回顾**用 16 幕动画（约 4–6 分钟）串起这一年的对话。你可以看到最活跃的时段、常用的工具、年度 token 总账（按月、按客户端、按归一后的模型族拆分，缓存读取与新输入 + 输出分开列出）、互动规模（轮数、会话数、助手回复数、工具动作数）、节奏与主力、用 AI 做过的项目、月度记忆，以及首尾两次提问的变化。加入信件摘录后，还能看到年度称号和年度主题。界面首次启动默认为英文，切换到简体中文或繁體中文后会记住选择。
 
-1. 在主界面点击**一键回顾**。没有手工统计文件时，应用会从已有本地扫描结果和同年信件生成 `data/stats.json`，并标明扫描样本。也可打开 [recap-demo.html](./recap-demo.html)，点击**选择 stats.json** 载入自己的统计文件。详见[数据与语音设置](./recap/README.md)。
-2. 在**脱敏预览**中取消勾选想隐藏的内容，再点击**播放年度回顾**。播放过程中可点击盾牌重新选择。
+1. 在主界面点击**一键回顾**。没有手工统计文件时，应用会从已有本地扫描结果和同年信件生成 `data/stats.json`。要得到完整的会话、提问轮数与工具动作数，请先运行 `python3 scripts/recap_activity.py --year <年份>`（或 `npm run recap:activity -- --year <年份>`）。Token 用量有两种口径：优先读取本机 Magpie 账本并在界面标明来源；读不到时退回本地会话记录口径，并在界面明确标注「覆盖不全」。也可打开 [recap-demo.html](./recap-demo.html)，点击**选择 stats.json** 载入自己的统计文件。详见[数据与语音设置](./recap/README.md)。
+2. 在**脱敏预览**中可逐项隐藏内容（项目卡、月度卡、Token 用量、画像、信件摘录等），再点击**播放年度回顾**。播放过程中可点击盾牌重新选择。
 3. 播放结束后点击**保存海报 (PNG)**，下载 1080 × 1920 竖版海报。海报显示你发出的消息数、活跃天数和最长连续提问天数。年度称号、年度主题、画像评语和明年寄语仅在有内容且已勾选时显示。
 
-**语音模型**可在**设置 → 回顾语音模型**中选择。可以保留浏览器本地语音，从 **bgub/pokka** 下载 **Pokka Mini**，为 **NeuTTS Mini 1** 指定兼容仓库，也可选择兼容 OpenAI 的语音服务。保存后重新打开回顾。本地模型需要[匹配的 Python 运行环境](./recap/README.md)，不可用时会回退到浏览器本地语音或字幕。独立页面仅使用浏览器本地语音或字幕。
+**语音模型**可在**设置 → 回顾语音模型**中选择**回顾配音模式**：**静音（仅字幕，默认）**（无人声也不自动播放音乐，播放时每一幕的全部字幕会以完整段落显示并逐句高亮当前句）、**本地人声旁白**（配轻柔背景音乐）或**仅背景音乐**（无人声，完整画面文字）。播报音源可选浏览器本地语音、**Pokka Mini**（**bgub/pokka**，已实测可离线合成；需在应用的 Python 环境运行 `python -m pip install pokka-tts`）、**NeuTTS Mini 1**（**neuphonic/neutts-mini-1**，官方仓库需 Hugging Face 授权且为 GGUF 格式，本地播报可填写兼容导出仓库）或兼容 OpenAI 的语音服务。两个本地模型默认从 Hugging Face 官方源下载，也可切换可选镜像源 hf-mirror.com。保存后重新打开回顾。人声不可用时会自动改为仅背景音乐并显示完整画面文字。 背景音乐由浏览器在本地用 Web Audio 实时合成，不下载音频文件、不访问网络；播放器右上角可一键开关，分幕目录里可调节音量。本地模型需要[匹配的 Python 运行环境](./recap/README.md)。独立打开的文件默认使用静音与完整画面文字。
 
 **隐私说明**　请使用已脱敏的摘录。取消勾选的内容不会出现在动画、字幕、旁白或海报中。浏览器在本地生成 PNG。只有在预览中为本次播放授权后，第三方语音服务才会收到确认过的旁白。分享前请再检查海报。
 
@@ -138,6 +138,51 @@ irm https://raw.githubusercontent.com/lyinet/neon-ai/main/install.ps1 | iex
     <td colspan="2" align="center">
       <img src="./docs/screenshots/stationery-workshop.jpg" width="96%" alt="7 套艺术信纸模板工坊与多模型 AI 配置" /><br />
       <sub><strong>信纸模板工坊 · AI 魔法工作室 · 四角色多模型配置</strong><br />内置 7 套中英文艺术手写信纸，支持自然语言现场制模，写作 / 整理 / 制模 / 生图四角色自由混搭</sub>
+    </td>
+  </tr>
+</table>
+
+### 🖥️ 应用界面一览（中文界面）
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/workshop-home.png" alt="岁末来信工坊主界面与合成示例长信" /><br />
+      <sub><strong>手札工坊主界面</strong><br />合成示例长信渲染在国风宣纸笺上，支持信纸切换与一键操作</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/letter-preview.png" alt="中文长信专注读信视图" /><br />
+      <sub><strong>专注读信视图</strong><br />无干扰阅读长信，支持打印、Markdown 下载与金句海报</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/settings-ai-models.png" alt="多模型 AI 配置与可搜索中转站模型列表" /><br />
+      <sub><strong>多模型 AI 配置</strong><br />兼容中转站地址、已保存密钥掩码状态与可搜索的模型列表（合成示例）</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/recap-cover.png" alt="Year in AI 一键回顾封面与虚构演示数据" /><br />
+      <sub><strong>Year in AI · 封面</strong><br />16 幕一键回顾、脱敏预览与虚构演示数据</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/recap-token-ledger.png" alt="年度 token 总账分幕" /><br />
+      <sub><strong>年度 Token 总账分幕</strong><br />缓存读取与新输入 + 输出分开列出（虚构演示数据）</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/recap-rhythm.png" alt="提问来源分布分幕" /><br />
+      <sub><strong>提问来源分布</strong><br />动画回顾中的客户端占比分幕（虚构演示数据）</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/recap-silent-subtitles.png" alt="静音字幕分幕" /><br />
+      <sub><strong>静音 · 仅字幕</strong><br />默认配音模式下完整画面文字与当前句高亮（虚构演示数据）</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/terminal-cli.png" alt="终端中 npm test 全部通过的输出" /><br />
+      <sub><strong>测试套件</strong><br />终端运行 <code>npm test</code> 全部通过</sub>
     </td>
   </tr>
 </table>
@@ -279,6 +324,19 @@ npm run mcp
 ```
 
 </details>
+
+---
+
+## 🧪 运行测试
+
+测试需要 **Node.js `>= 24`**：`tests/*.test.mjs` 直接导入 `src/*.ts`，依赖 Node 内置的 TypeScript 类型剥离（无需额外加载器或预编译）。测试只使用合成夹具与本机临时目录，不会读取真实会话记录或密钥。
+
+```bash
+npm test                                  # 一次跑完 tests/*.test.mjs
+python3 tests/recap-voice-python.py       # 回顾语音 Python 脚本测试
+python3 tests/recap-activity-python.py    # 回顾活动聚合 Python 脚本测试
+npm run build                             # TypeScript 编译并生成 dist/
+```
 
 ---
 

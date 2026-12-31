@@ -7,6 +7,10 @@
   const i18n = window.LetterI18n;
   const t = key => i18n.t("voice." + key);
   const source = form.elements.voiceSource;
+  const modeSilent = $("voiceModeSilent"), modeVoice = $("voiceModeVoice"), modeMusic = $("voiceModeMusic");
+  const narrationMode = () => (modeMusic.checked ? "music" : modeVoice.checked ? "voice" : "silent");
+  const DEFAULT_REPOS = { "pokka-mini": "bgub/pokka", "neutts-mini-1": "neuphonic/neutts-mini-1" };
+  const downloadSource = () => $("voiceDownloadSource").value === "mirror" ? "mirror" : "official";
   let settings, models, feedback, timer;
 
   async function api(path = "", body) {
@@ -64,9 +68,13 @@
     models = data.models;
     for (const id of Object.keys(models)) {
       const job = models[id];
-      if (job.repo && !(id === 'pokka-mini' && job.repo === 'bgub/pokka')) $("repo-" + id).value = job.repo;
+      if (job.repo && job.repo !== DEFAULT_REPOS[id]) $("repo-" + id).value = job.repo;
     }
     source.value = data.source;
+    modeSilent.checked = data.mode !== "voice" && data.mode !== "music";
+    modeVoice.checked = data.mode === "voice";
+    modeMusic.checked = data.mode === "music";
+    $("voiceDownloadSource").value = data.downloadSource === "mirror" ? "mirror" : "official";
     $("voiceName").value = data.name;
     $("voiceEndpoint").value = data.endpoint;
     $("voiceId").value = data.voice;
@@ -94,7 +102,7 @@
       const repo = $("repo-" + id).value.trim();
       for (const item of cards) item.querySelector("button").disabled = true;
       message("");
-      try { models[id] = await api("/download", {id,repo}); }
+      try { models[id] = await api("/download", {id,repo,downloadSource:downloadSource()}); }
       catch { models[id] = {state:"failed",received:0,total:0}; }
       draw();
     };
@@ -107,7 +115,8 @@
       fill(await api("", {
         revision:settings.revision, source:source.value, name:$("voiceName").value,
         endpoint:$("voiceEndpoint").value, voice:$("voiceId").value,
-        secret:$("voiceSecret").value, clear:$("voiceClear").checked
+        secret:$("voiceSecret").value, clear:$("voiceClear").checked,
+        downloadSource:downloadSource(), mode:narrationMode()
       }));
       message("saved");
     } catch { message("error"); }

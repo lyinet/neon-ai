@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
-import { extractLetter, fromCorpus, loadRecapStats } from '../recap/generate.mjs';
+import { extractLetter, fromCorpus, loadRecapStats, mergeRecapActivity } from '../recap/generate.mjs';
 import { serveRecap } from '../src/recap.ts';
 
 const virtual = {
@@ -144,4 +144,122 @@ test('root-level manual report takes priority and a generic same-year letter wor
   await fs.writeFile(source,'{');
   assert.equal((await route()).code,422);
   assert.equal(await fs.readFile(target,'utf8'),before);
+});
+
+const buildActivity = () => ({
+  generator:'neon-recap-activity-v1', year:2024, timeZone:'Asia/Shanghai',
+  totals:{sessions:3,backgroundSessions:1,subagentSessions:2,userTurns:5,assistantMessages:7,
+    toolActions:11,messages:12,totalCharacters:900,activeDays:4,longestStreak:2,
+    excludedUserTurns:1,excludedAssistantMessages:2,excludedToolActions:3},
+  hourly:[0,0,0,0,0,0,0,0,0,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  monthly:[
+    {month:1,userTurns:2,assistantMessages:3,toolActions:4,sessions:1},
+    ...Array.from({length:11},(_,i)=>({month:i+2,userTurns:i===0?3:0,assistantMessages:i===0?4:0,
+      toolActions:i===0?7:0,sessions:i===0?2:0}))
+  ],
+  sources:[
+    {source:'Claude Code',sessions:2,backgroundSessions:0,subagentSessions:0,userTurns:3,
+      assistantMessages:4,toolActions:8,messages:7,totalCharacters:600,activeDays:3,longestStreak:2},
+    {source:'Codex',sessions:1,backgroundSessions:1,subagentSessions:2,userTurns:2,
+      assistantMessages:3,toolActions:3,messages:5,totalCharacters:300,activeDays:2,longestStreak:1}
+  ],
+  projects:[
+    {project:'Widget',sessions:2,userTurns:4,assistantMessages:5,toolActions:9,sources:[['Claude Code',9]]},
+    {project:'',sessions:1,userTurns:1,assistantMessages:2,toolActions:2,sources:[['Codex',3]]}
+  ],
+  titles:[{source:'Claude Code',timestamp:Date.UTC(2024,1,2),title:'Fix https://example.invalid flow'}],
+  localUsage:{source:'local',available:true,input:100,output:50,cacheRead:200,cacheWrite:10,reasoning:1,
+    monthly:Array.from({length:12},(_,i)=>i===0?{month:1,input:100,output:50,cacheRead:200,cacheWrite:10}
+      :{month:i+1,input:0,output:0,cacheRead:0,cacheWrite:0})}
+});
+const buildDossier = () => ({
+  year:2024,
+  coverage:{totalProjects:2,totalItems:8,activeMonths:['2024-01','2024-02']},
+  projectCards:[
+    {project:'Widget',dateRange:'2024-01 – 2024-02',whatBuilt:'Built a civic platform for local workflows.',
+      hardProblems:'Mail test@example.invalid or /home/example/secret',evolution:'From sketch to shipped tool.',
+      personalityAndObsession:'Careful about details.',notableMoments:['First release']},
+    {project:'Garden',dateRange:'2024-02',whatBuilt:'A small notes app.',hardProblems:'',evolution:'',
+      personalityAndObsession:'',notableMoments:[]}
+  ],
+  monthCards:[
+    {month:'2024-02',itemCount:4,focusThemes:['Civic','Testing'],workLifeShift:'Shift',
+      moodAndRhythm:'Calm',blindSpotsOrTensions:'Busy',narrativeSummary:'Month two summary.'},
+    {month:'2024-01',itemCount:3,focusThemes:['Writing'],workLifeShift:'',
+      moodAndRhythm:'',blindSpotsOrTensions:'',narrativeSummary:'Month one summary.'}
+  ]
+});
+
+test('merged activity overrides counts, fills hours and sources, joins dossier and labels local token fallback',()=>{
+  const base=fromCorpus({year:2024,messages:[
+    {timestamp:'2024-02-01T10:00:00Z',role:'user',text:'hello',client:'Codex',conversationId:1},
+    {timestamp:'2024-02-01T10:01:00Z',role:'assistant',length:20,client:'Codex',conversationId:1}
+  ]});
+  const merged=mergeRecapActivity(base,{activity:buildActivity(),dossier:buildDossier(),
+    corpus:{projects:[{project:'Widget',itemCount:5},{project:'Garden',itemCount:2}]}});
+  assert.equal(merged.timeZone,'Asia/Shanghai');
+  assert.equal(merged.sampled,false);
+  assert.equal(merged.hoursUnavailable,false);
+  assert.equal(merged.clientsUnavailable,false);
+  assert.deepEqual([merged.totalTurns,merged.totalMessages,merged.totalConversations],[5,12,3]);
+  assert.deepEqual([merged.assistantMessages,merged.toolActions,merged.backgroundSessions,merged.subagentSessions],[7,11,1,2]);
+  assert.equal(merged.hourly[9],5);
+  assert.equal(merged.monthly[0].messages,5);
+  assert.equal(merged.monthly[1].messages,7);
+  assert.equal(sum(merged.clients.map(c=>c.messages)),12);
+  assert.equal(merged.clients[0].client,'Claude Code');
+  assert.equal(merged.projects[0].project,'Widget');
+  assert.equal(merged.projects[0].turns,4);
+  assert.deepEqual(merged.projects[0].sources,['Claude Code']);
+  assert.equal(merged.dossier.totalProjects,2);
+  assert.equal(merged.dossier.projectCards[0].whatBuilt,'Built a civic platform for local workflows.');
+  assert.doesNotMatch(JSON.stringify(merged.dossier),/test@example\.invalid|\/home\/example\/secret/);
+  assert.equal(merged.dossier.projectCards[0].activity.toolActions,9);
+  assert.deepEqual(merged.dossier.monthCards.map(m=>m.month),['2024-01','2024-02']);
+  assert.equal(merged.dossier.monthCards[1].activity.turns,3);
+  assert.equal(merged.tokenUsage.source,'local');
+  assert.equal(merged.tokenUsage.available,true);
+  assert.equal(merged.tokenUsage.total,360);
+  assert.equal(merged.tokenUsage.fresh,150);
+  assert.ok(merged.portrait.archetypes.length>0);
+  // Invalid activity (sums do not match) never replaces the base counts.
+  const broken=buildActivity();
+  broken.totals.userTurns=99;
+  assert.equal(mergeRecapActivity(base,{activity:broken}).totalTurns,base.totalTurns);
+});
+function sum(list){ return list.reduce((a,b)=>a+b,0); }
+
+test('sandbox route merges activity and dossier files with the local usage fallback and keeps cache files private',async t=>{
+  const {root,source,write,route}=await sandbox(t);
+  const previous=process.env.NEON_RECAP_USAGE;
+  process.env.NEON_RECAP_USAGE='local';
+  try {
+    await fs.writeFile(source,JSON.stringify({year:2024,byMonth:{'2024-02':[
+      {kind:'prompt',date:'2024-02-28',text:'How to test?',project:'Widget'}]}}));
+    await write('data/recap-activity.json',JSON.stringify(buildActivity()));
+    await write('data/memory-dossier-2024.json',JSON.stringify(buildDossier()));
+    const result=await route();
+    assert.equal(result.code,200);
+    const out=JSON.parse(result.body);
+    assert.equal(out.totalTurns,5);
+    assert.equal(out.assistantMessages,7);
+    assert.equal(out.toolActions,11);
+    assert.equal(out.clients[0].client,'Claude Code');
+    assert.equal(out.clients[0].toolActions,8);
+    assert.equal(out.monthly[0].assistantMessages,3);
+    assert.equal(out.projects[0].project,'Widget');
+    assert.deepEqual(out.projects[0].sources,['Claude Code']);
+    assert.equal(out.tokenUsage.source,'local');
+    assert.equal(out.tokenUsage.total,360);
+    assert.equal(out.dossier.totalProjects,2);
+    assert.equal(out.dossier.projectCards.length,2);
+    assert.equal(out.dossier.monthCards.length,2);
+    assert.ok(out.portrait.archetypes.length>0);
+    assert.doesNotMatch(result.body,/sourceStamp|activityStamp|dossierStamp|generator|localUsage|excludedUserTurns/);
+    assert.deepEqual((await fs.readdir(path.join(root,'data'))).sort(),
+      ['full-corpus.json','memory-dossier-2024.json','recap-activity.json','stats.json']);
+  } finally {
+    if(previous===undefined) delete process.env.NEON_RECAP_USAGE;
+    else process.env.NEON_RECAP_USAGE=previous;
+  }
 });

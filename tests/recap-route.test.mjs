@@ -45,6 +45,26 @@ test('loopback recap routes project playback fields and fall back only on missin
   assert.deepEqual(output.letter,reviewed);
   assert.equal(output.firstQuestion.text,'test?');
   assert.equal(output.keywords[0].key,'testing');
+  const monthly=Array.from({length:12},(_,i)=>({month:i+1,total:i===0?1000000000:0,input:0,output:0,cacheRead:0,cacheWrite:0,fresh:0,requests:i===0?100:0}));
+  const split=(prefix,tokens)=>tokens.map(([name,value,requests])=>({label:prefix+name,tokens:value*1000000,requests}));
+  const clientSplit=split('Client ', [['A',300,30],['B',200,20],['C',150,15],['D',100,10],['E',90,9],['F',80,8],['G',80,8]]);
+  const modelSplit=split('Model ', [['A',250,25],['B',200,20],['C',150,15],['D',100,10],['E',100,10],['F',100,10],['G',100,10]]);
+  stats.tokenUsage={source:'magpie',available:true,total:1000000000,input:0,output:0,cacheRead:0,cacheWrite:0,
+    reasoning:0,fresh:0,requests:100,hitRate:0,monthly,byClient:clientSplit,byModelFamily:modelSplit};
+  stats.projects=[
+    {project:'Orchard',turns:1,assistantMessages:1,toolActions:1,sessions:1,sources:[['Codex',2]]},
+    {project:'Garden',turns:1,assistantMessages:1,toolActions:1,sessions:1,sources:[]}
+  ];
+  files.set(alt,JSON.stringify(stats));
+  const rich=JSON.parse((await request()).body);
+  for(const rows of [rich.tokenUsage.byClient,rich.tokenUsage.byModelFamily]) {
+    assert.equal(rows.length,5);
+    assert.ok(rows.some(row=>row.label==='Other'));
+    assert.equal(rows.reduce((n,row)=>n+row.tokens,0),1000000000);
+    assert.equal(rows.reduce((n,row)=>n+row.requests,0),100);
+  }
+  assert.deepEqual(rich.projects[0].sources,['Codex']);
+  assert.ok(!('sources' in rich.projects[1]));
   files.set(main,JSON.stringify(buildRecapStats([],{year:2024})));
   assert.equal(JSON.parse((await request()).body).year,2024);
   for(const bad of ['{','{}',' '.repeat(1024*1024+1)]) {
